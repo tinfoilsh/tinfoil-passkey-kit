@@ -31,8 +31,8 @@ public fun encodeWrappedKeyRecord(wrappedKey: WrappedKey): String {
         "\"profile\":{" +
         "\"version\":${profile.version}," +
         "\"relyingPartyId\":${jsonString(profile.relyingPartyId)}," +
-        "\"prfSalt\":${jsonString(ByteCodec.base64UrlEncode(profile.salt))}," +
-        "\"hkdfInfo\":${jsonString(ByteCodec.base64UrlEncode(profile.info))}" +
+        "\"prfSalt\":${jsonString(ByteCodec.base64UrlEncode(profile.prfSalt))}," +
+        "\"hkdfInfo\":${jsonString(ByteCodec.base64UrlEncode(profile.hkdfInfo))}" +
         "}," +
         "\"credentialId\":${jsonString(wrappedKey.credentialId)}," +
         "\"kekIvHex\":${jsonString(wrappedKey.kekIvHex)}," +

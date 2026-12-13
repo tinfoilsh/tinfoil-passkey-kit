@@ -18,8 +18,8 @@ public class PasskeyKeyProfile(
     prfSalt: ByteArray,
     hkdfInfo: ByteArray,
 ) {
-    internal val salt: ByteArray = prfSalt.copyOf()
-    internal val info: ByteArray = hkdfInfo.copyOf()
+    private val salt: ByteArray = prfSalt.copyOf()
+    private val info: ByteArray = hkdfInfo.copyOf()
 
     /** A copy of the PRF salt. */
     public val prfSalt: ByteArray get() = salt.copyOf()

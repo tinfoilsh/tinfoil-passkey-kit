@@ -12,6 +12,8 @@ internal const val SECRET_BYTES = 32
 public class PrfOutput(
     bytes: ByteArray,
 ) {
+    // Synthetic, so that Java, which sees internal members as public, cannot reach the bytes.
+    @get:JvmSynthetic
     internal val secret = SecretBytes(bytes, "PRF output")
 
     /** Overwrites the bytes with zeros; any later use is refused. */
@@ -33,6 +35,7 @@ public class PrfOutput(
 public class KeyMaterial(
     bytes: ByteArray,
 ) {
+    @get:JvmSynthetic
     internal val secret = SecretBytes(bytes, "key")
 
     /** A copy of the key's bytes, which the caller owns and should clear after use. */

@@ -98,7 +98,7 @@ private fun wrappingKey(
     profile: PasskeyKeyProfile,
 ): SecretKeySpec {
     val hkdf = HKDFBytesGenerator(SHA256Digest())
-    hkdf.init(HKDFParameters(prfOutput.secret.read(), ByteArray(0), profile.info))
+    hkdf.init(HKDFParameters(prfOutput.secret.read(), ByteArray(0), profile.hkdfInfo))
     val derived = ByteArray(SECRET_BYTES)
     hkdf.generateBytes(derived, 0, derived.size)
     return try {
