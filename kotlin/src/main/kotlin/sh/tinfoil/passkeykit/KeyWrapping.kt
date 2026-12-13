@@ -34,11 +34,7 @@ public fun wrapKey(
 ): WrappedKey = wrapKeyWithIv(profile, credentialId, prfOutput, key, randomIv())
 
 private fun randomIv(): ByteArray =
-    try {
-        ByteArray(AES_GCM_IV_BYTES).also(random::nextBytes)
-    } catch (e: ProviderException) {
-        throw operationFailed("secure random generation failed", e)
-    }
+    failingAs("secure random generation failed") { ByteArray(AES_GCM_IV_BYTES).also(random::nextBytes) }
 
 /**
  * [wrapKey] with a chosen IV, for the interoperability vectors only. Synthetic,
@@ -56,9 +52,9 @@ internal fun wrapKeyWithIv(
     val plaintext = key.secret.copy()
     val sealed =
         try {
-            aesGcm(Cipher.ENCRYPT_MODE, wrappingKey(prfOutput, profile), iv).doFinal(plaintext)
-        } catch (e: GeneralSecurityException) {
-            throw operationFailed("failed to wrap key", e)
+            failingAs("failed to wrap key") {
+                aesGcm(Cipher.ENCRYPT_MODE, wrappingKey(prfOutput, profile), iv).doFinal(plaintext)
+            }
         } finally {
             plaintext.fill(0)
         }
@@ -82,11 +78,9 @@ public fun unwrapKey(
 ): KeyMaterial {
     if (wrapped.profile != profile) throw invalidInput("wrapped key profile mismatch")
     val opened =
-        try {
+        failingAs("failed to recover key") {
             aesGcm(Cipher.DECRYPT_MODE, wrappingKey(prfOutput, profile), ByteCodec.hexDecode(wrapped.kekIvHex))
                 .doFinal(ByteCodec.hexDecode(wrapped.wrappedKeyHex))
-        } catch (e: GeneralSecurityException) {
-            throw operationFailed("failed to recover key", e)
         }
     return try {
         KeyMaterial(opened)
@@ -112,6 +106,23 @@ private fun wrappingKey(
         derived.fill(0)
     }
 }
+
+/**
+ * Runs [block], reporting a JCA failure as [PasskeyKeyErrorCategory.OPERATION_FAILED]:
+ * a checked [GeneralSecurityException], or the [ProviderException] a provider
+ * throws for an internal failure.
+ */
+private inline fun <T> failingAs(
+    message: String,
+    block: () -> T,
+): T =
+    try {
+        block()
+    } catch (e: GeneralSecurityException) {
+        throw operationFailed(message, e)
+    } catch (e: ProviderException) {
+        throw operationFailed(message, e)
+    }
 
 private fun aesGcm(
     mode: Int,
