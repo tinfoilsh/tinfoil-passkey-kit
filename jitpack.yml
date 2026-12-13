@@ -1,0 +1,7 @@
+# JitPack builds the Kotlin module from the tagged commit. Its Gradle build
+# lives in kotlin/, so the install step publishes it to the local Maven
+# repository that JitPack collects from.
+jdk:
+  - openjdk21
+install:
+  - cd kotlin && ./gradlew --no-daemon publishToMavenLocal
