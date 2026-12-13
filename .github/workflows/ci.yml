@@ -37,7 +37,7 @@ jobs:
 
           const root = process.env.PACKAGE_DIR;
           const required = ["LICENSE", "README.md", "dist/index.js", "dist/index.d.ts", "src/index.ts"];
-          const forbidden = ["js", "Tests", "Sources", "Fixtures", "Examples", "docs", ".build", ".github"];
+          const forbidden = ["js", "Tests", "Sources", "Fixtures", "Examples", "docs", ".build", ".github", "kotlin", "jitpack.yml"];
           for (const path of required) {
             if (!existsSync(join(root, path))) throw new Error(`missing package content: ${path}`);
           }
@@ -59,6 +59,36 @@ jobs:
             node --input-type=module -e \
               "import { createPasskeyKeyManager, decodeWrappedKeyRecord, encodeWrappedKeyRecord } from '@tinfoilsh/passkey-kit'; if ([createPasskeyKeyManager, decodeWrappedKeyRecord, encodeWrappedKeyRecord].some(value => typeof value !== 'function')) process.exit(1)"
           )
+
+  kotlin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: ./gradlew check
+        working-directory: kotlin
+      # The release workflow compares JitPack's jar with a local build, which
+      # holds only if two builds of a commit make the same bytes.
+      - name: Build the jar twice from two paths and compare
+        run: |
+          set -euo pipefail
+          (cd kotlin && ./gradlew --no-build-cache -q clean jar)
+          second="$RUNNER_TEMP/second-checkout"
+          mkdir -p "$second"
+          git archive HEAD | tar -x -C "$second"
+          (cd "$second/kotlin" && ./gradlew --no-build-cache -q clean jar)
+          first_hash=$(sha256sum kotlin/build/libs/passkey-kit-*.jar | cut -d' ' -f1)
+          second_hash=$(sha256sum "$second"/kotlin/build/libs/passkey-kit-*.jar | cut -d' ' -f1)
+          if [ "$first_hash" != "$second_hash" ]; then
+            echo "::error::two builds of this commit made different jars"
+            exit 1
+          fi
 
   swift:
     runs-on: macos-15
