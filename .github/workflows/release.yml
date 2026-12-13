@@ -10,6 +10,7 @@ permissions: {}
 jobs:
   release:
     if: github.ref_type == 'tag'
+    needs: kotlin
     runs-on: ubuntu-latest
     permissions:
       contents: write
