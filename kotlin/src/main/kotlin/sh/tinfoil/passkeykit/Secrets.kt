@@ -68,12 +68,12 @@ internal class SecretBytes(
     bytes: ByteArray,
     private val name: String,
 ) {
+    init {
+        if (bytes.size != SECRET_BYTES) throw invalidInput("$name must be exactly $SECRET_BYTES bytes")
+    }
+
     private val value = bytes.copyOf()
     private var erased = false
-
-    init {
-        if (value.size != SECRET_BYTES) throw invalidInput("$name must be exactly $SECRET_BYTES bytes")
-    }
 
     /** A copy of the bytes, which the caller zeroes once used. */
     fun copy(): ByteArray = copyOrNull() ?: throw invalidInput("$name was erased")
