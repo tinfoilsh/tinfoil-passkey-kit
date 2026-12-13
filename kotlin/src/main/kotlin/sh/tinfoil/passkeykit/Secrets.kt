@@ -17,8 +17,8 @@ public class PrfOutput(
     /** Overwrites the bytes with zeros; any later use is refused. */
     public fun erase(): Unit = secret.erase()
 
-    /** Compares in constant time. */
-    override fun equals(other: Any?): Boolean = other is PrfOutput && secret.sameAs(other.secret)
+    /** Compares in constant time; an erased output equals only itself. */
+    override fun equals(other: Any?): Boolean = this === other || (other is PrfOutput && secret.sameAs(other.secret))
 
     // Every output has the same hash, which says nothing of its bytes.
     override fun hashCode(): Int = PrfOutput::class.hashCode()
@@ -41,8 +41,8 @@ public class KeyMaterial(
     /** Overwrites the bytes with zeros; any later use is refused. */
     public fun erase(): Unit = secret.erase()
 
-    /** Compares in constant time. */
-    override fun equals(other: Any?): Boolean = other is KeyMaterial && secret.sameAs(other.secret)
+    /** Compares in constant time; an erased key equals only itself. */
+    override fun equals(other: Any?): Boolean = this === other || (other is KeyMaterial && secret.sameAs(other.secret))
 
     // Every key has the same hash, which says nothing of its bytes.
     override fun hashCode(): Int = KeyMaterial::class.hashCode()
@@ -72,5 +72,5 @@ internal class SecretBytes(
         erased = true
     }
 
-    fun sameAs(other: SecretBytes): Boolean = erased == other.erased && MessageDigest.isEqual(value, other.value)
+    fun sameAs(other: SecretBytes): Boolean = !erased && !other.erased && MessageDigest.isEqual(value, other.value)
 }

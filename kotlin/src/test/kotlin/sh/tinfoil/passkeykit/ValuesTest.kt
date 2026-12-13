@@ -56,7 +56,19 @@ class ValuesTest {
         assertEquals(PrfOutput(vector.prfOutput), PrfOutput(vector.prfOutput))
         assertNotEquals(KeyMaterial(vector.key), KeyMaterial(other))
         assertNotEquals(PrfOutput(vector.key), PrfOutput(other))
-        assertNotEquals(KeyMaterial(ByteArray(SECRET_BYTES)), KeyMaterial(vector.key).also { it.erase() })
+    }
+
+    @Test
+    fun anErasedSecretEqualsOnlyItself() {
+        val erasedKey = KeyMaterial(vector.key).also { it.erase() }
+        val erasedPrf = PrfOutput(vector.prfOutput).also { it.erase() }
+
+        assertEquals(erasedKey, erasedKey)
+        assertNotEquals(KeyMaterial(vector.key).also { it.erase() }, erasedKey)
+        assertNotEquals(KeyMaterial(ByteArray(SECRET_BYTES)), erasedKey)
+        assertNotEquals(erasedKey, KeyMaterial(ByteArray(SECRET_BYTES)))
+        assertEquals(erasedPrf, erasedPrf)
+        assertNotEquals(PrfOutput(vector.prfOutput).also { it.erase() }, erasedPrf)
     }
 
     @Test
