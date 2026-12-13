@@ -5,6 +5,16 @@ JavaScript and Swift expose the same concepts with platform conventions:
 in Swift. Exact signatures are in [`src`](../src) and
 [`Sources/TinfoilPasskeyKit`](../Sources/TinfoilPasskeyKit).
 
+Kotlin ([`kotlin`](../kotlin)) exposes the profile, `WrappedKey`, the
+standalone `wrapKey` and `unwrapKey`, the record codec, and errors, with no
+manager, ceremony, capability, or storage. Non-secret bytes are `ByteArray`.
+PRF output and keys are `PrfOutput` and `KeyMaterial`, which copy their 32
+bytes, never print them, and can be erased; an erased one is refused. Kotlin
+values check their inputs when they are constructed rather than when they are
+used: an invalid `PasskeyKeyProfile`, `WrappedKey`, `PrfOutput`, or
+`KeyMaterial` cannot exist, so the refusals below happen earlier, with the same
+categories.
+
 ## Profile
 
 `PasskeyKeyProfile` has exactly `version`, `relyingPartyId`, `prfSalt`, and
@@ -37,7 +47,7 @@ interface WrappedKeyRecord {
 - `prfSalt`, `hkdfInfo`, and `credentialId` are unpadded base64url. The two hex
   fields are lowercase.
 - `encodeWrappedKeyRecord` emits UTF-8 JSON in the shown key order with no
-  insignificant whitespace (Swift returns `Data`). `decodeWrappedKeyRecord`
+  insignificant whitespace (Swift returns `Data`, Kotlin a `String`). `decodeWrappedKeyRecord`
   accepts any key order and insignificant whitespace, but rejects missing or
   additional fields, invalid encodings, and unsupported versions.
 
@@ -105,7 +115,8 @@ devices; `recover` does not require platform attachment. See the [support matrix
 ## Errors and lifecycle
 
 Every failure maps to exactly one category, exposed as `category` on
-`PasskeyKeyError` in JavaScript and as `PasskeyKeyError` cases in Swift.
+`PasskeyKeyError` in JavaScript, as `PasskeyKeyError` cases in Swift, and as
+`category` on `PasskeyKeyException` in Kotlin.
 Messages and underlying platform errors are diagnostic only; branch on the
 category.
 
