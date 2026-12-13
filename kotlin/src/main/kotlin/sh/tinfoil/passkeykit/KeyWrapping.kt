@@ -4,6 +4,7 @@ import org.bouncycastle.crypto.digests.SHA256Digest
 import org.bouncycastle.crypto.generators.HKDFBytesGenerator
 import org.bouncycastle.crypto.params.HKDFParameters
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -32,7 +33,12 @@ public fun wrapKey(
     key: KeyMaterial,
 ): WrappedKey = wrapKeyWithIv(profile, credentialId, prfOutput, key, randomIv())
 
-private fun randomIv(): ByteArray = ByteArray(AES_GCM_IV_BYTES).also(random::nextBytes)
+private fun randomIv(): ByteArray =
+    try {
+        ByteArray(AES_GCM_IV_BYTES).also(random::nextBytes)
+    } catch (e: ProviderException) {
+        throw operationFailed("secure random generation failed", e)
+    }
 
 /**
  * [wrapKey] with a chosen IV, for the interoperability vectors only. Synthetic,
