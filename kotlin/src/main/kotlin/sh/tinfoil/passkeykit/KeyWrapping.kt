@@ -53,11 +53,14 @@ internal fun wrapKeyWithIv(
     iv: ByteArray,
 ): WrappedKey {
     if (iv.size != AES_GCM_IV_BYTES) throw invalidInput("AES-GCM IV must be exactly $AES_GCM_IV_BYTES bytes")
+    val plaintext = key.secret.copy()
     val sealed =
         try {
-            aesGcm(Cipher.ENCRYPT_MODE, wrappingKey(prfOutput, profile), iv).doFinal(key.secret.read())
+            aesGcm(Cipher.ENCRYPT_MODE, wrappingKey(prfOutput, profile), iv).doFinal(plaintext)
         } catch (e: GeneralSecurityException) {
             throw operationFailed("failed to wrap key", e)
+        } finally {
+            plaintext.fill(0)
         }
     return WrappedKey(profile, credentialId, ByteCodec.hexEncode(iv), ByteCodec.hexEncode(sealed))
 }
@@ -97,13 +100,15 @@ private fun wrappingKey(
     prfOutput: PrfOutput,
     profile: PasskeyKeyProfile,
 ): SecretKeySpec {
-    val hkdf = HKDFBytesGenerator(SHA256Digest())
-    hkdf.init(HKDFParameters(prfOutput.secret.read(), ByteArray(0), profile.hkdfInfo))
+    val inputKey = prfOutput.secret.copy()
     val derived = ByteArray(SECRET_BYTES)
-    hkdf.generateBytes(derived, 0, derived.size)
-    return try {
-        SecretKeySpec(derived, AES)
+    try {
+        val hkdf = HKDFBytesGenerator(SHA256Digest())
+        hkdf.init(HKDFParameters(inputKey, ByteArray(0), profile.hkdfInfo))
+        hkdf.generateBytes(derived, 0, derived.size)
+        return SecretKeySpec(derived, AES)
     } finally {
+        inputKey.fill(0)
         derived.fill(0)
     }
 }

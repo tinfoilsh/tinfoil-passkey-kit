@@ -16,7 +16,10 @@ public class PrfOutput(
     @get:JvmSynthetic
     internal val secret = SecretBytes(bytes, "PRF output")
 
-    /** Overwrites the bytes with zeros; any later use is refused. */
+    /**
+     * Overwrites the bytes with zeros; any later use is refused. An operation
+     * on another thread either reads the bytes first or is refused.
+     */
     public fun erase(): Unit = secret.erase()
 
     /** Compares in constant time; an erased output equals only itself. */
@@ -39,9 +42,12 @@ public class KeyMaterial(
     internal val secret = SecretBytes(bytes, "key")
 
     /** A copy of the key's bytes, which the caller owns and should clear after use. */
-    public fun toByteArray(): ByteArray = secret.read().copyOf()
+    public fun toByteArray(): ByteArray = secret.copy()
 
-    /** Overwrites the bytes with zeros; any later use is refused. */
+    /**
+     * Overwrites the bytes with zeros; any later use is refused. An operation
+     * on another thread either reads the bytes first or is refused.
+     */
     public fun erase(): Unit = secret.erase()
 
     /** Compares in constant time; an erased key equals only itself. */
@@ -53,7 +59,11 @@ public class KeyMaterial(
     override fun toString(): String = "KeyMaterial(redacted)"
 }
 
-/** Exactly 32 secret bytes, copied in, which can be erased and are refused once erased. */
+/**
+ * Exactly 32 secret bytes, copied in and only ever handed out as copies, which
+ * can be erased and are refused once erased. Reading and erasing hold the same
+ * lock, so no reader sees bytes that are being erased.
+ */
 internal class SecretBytes(
     bytes: ByteArray,
     private val name: String,
@@ -65,15 +75,28 @@ internal class SecretBytes(
         if (value.size != SECRET_BYTES) throw invalidInput("$name must be exactly $SECRET_BYTES bytes")
     }
 
-    fun read(): ByteArray {
-        if (erased) throw invalidInput("$name was erased")
-        return value
-    }
+    /** A copy of the bytes, which the caller zeroes once used. */
+    fun copy(): ByteArray = copyOrNull() ?: throw invalidInput("$name was erased")
 
+    @Synchronized
     fun erase() {
         value.fill(0)
         erased = true
     }
 
-    fun sameAs(other: SecretBytes): Boolean = !erased && !other.erased && MessageDigest.isEqual(value, other.value)
+    // Each side is copied under its own lock, never both at once, so two
+    // comparisons in opposite directions cannot deadlock.
+    fun sameAs(other: SecretBytes): Boolean {
+        val mine = copyOrNull()
+        val theirs = other.copyOrNull()
+        return try {
+            mine != null && theirs != null && MessageDigest.isEqual(mine, theirs)
+        } finally {
+            mine?.fill(0)
+            theirs?.fill(0)
+        }
+    }
+
+    @Synchronized
+    private fun copyOrNull(): ByteArray? = if (erased) null else value.copyOf()
 }
