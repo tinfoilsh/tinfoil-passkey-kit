@@ -39,3 +39,11 @@ because the baseline toolchain does not provide that API.
 Simulator and unit tests do not establish real PRF support. Manually test at
 least enrollment, same-device recovery, synced or hybrid recovery, cancellation,
 and an unsupported authenticator on real devices used by the release matrix.
+
+## Android and the JVM
+
+The Kotlin library needs Java 17. CI tests it on the JVM only and states no
+minimum Android API level, so Android apps should run their own tests of it on
+the devices they support. It runs no ceremony: PRF support depends on the
+Credential Manager provider the app's ceremony reaches, so test ceremonies on
+real devices as for the other platforms.

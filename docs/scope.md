@@ -3,14 +3,18 @@
 Tinfoil Passkey Kit owns the web and Apple passkey ceremonies, PRF evaluation,
 HKDF derivation, AES-GCM wrapping and recovery of a 32-byte key, capability
 reporting, ceremony lifecycle, stable errors, and the opt-in local storage
-interface described in the [API contract](api-contract.md).
+interface described in the [API contract](api-contract.md). Its Kotlin library
+covers the derivation, wrapping, recovery, record codec, and errors, for the
+JVM and Android.
 
 ## Out of scope
 
 - Server authentication. The kit does not issue or verify login sessions,
   validate WebAuthn assertions on a server, or replace an identity provider.
 - Hosted storage, accounts, synchronization, backup, retention, or cloud policy.
-- Android, server, or non-browser JavaScript support.
+- Passkey ceremonies on Android, servers, or non-browser JavaScript. Android
+  apps run the Credential Manager ceremony and pass its PRF output to the
+  Kotlin library.
 - New cryptographic wire formats, server data migration, and stable key
   identifiers (there is no `deriveStableKeyId`).
 

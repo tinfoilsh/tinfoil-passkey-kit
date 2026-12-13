@@ -10,6 +10,7 @@ permissions: {}
 jobs:
   release:
     if: github.ref_type == 'tag'
+    needs: kotlin
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -68,3 +69,61 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release create "$GITHUB_REF_NAME" --generate-notes
+
+  # JitPack builds the Kotlin library from the tag on request. Its jar must be
+  # the one this commit builds, so that a checksum pinned by a consumer names
+  # bytes the repository produces.
+  kotlin:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # No cache: the release is built from the tagged commit alone.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
+
+      - name: Test and build
+        working-directory: kotlin
+        run: ./gradlew --no-daemon check jar
+
+      - name: Compare with JitPack's build of the tag
+        run: |
+          set -euo pipefail
+          base="https://jitpack.io/com/github/tinfoilsh/tinfoil-passkey-kit/$GITHUB_REF_NAME"
+          url="$base/tinfoil-passkey-kit-$GITHUB_REF_NAME.jar"
+          # The first request starts JitPack's build, which can take minutes.
+          code=000
+          for attempt in $(seq 1 60); do
+            code=$(curl -sL -o jitpack.jar -w '%{http_code}' --max-time 30 "$url" || true)
+            [ "$code" = "200" ] && break
+            echo "Attempt $attempt: HTTP $code"
+            sleep 10
+          done
+          if [ "$code" != "200" ]; then
+            echo "::error::JitPack did not build $GITHUB_REF_NAME (last HTTP $code)"
+            curl -sL "$base/build.log" | tail -100 || true
+            exit 1
+          fi
+          local_hash=$(sha256sum kotlin/build/libs/passkey-kit-*.jar | cut -d' ' -f1)
+          jitpack_hash=$(sha256sum jitpack.jar | cut -d' ' -f1)
+          echo "Local:   $local_hash"
+          echo "JitPack: $jitpack_hash"
+          if [ "$local_hash" != "$jitpack_hash" ]; then
+            echo "::error::JitPack's jar is not the one this commit builds"
+            exit 1
+          fi

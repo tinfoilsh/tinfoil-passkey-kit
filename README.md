@@ -1,8 +1,9 @@
 # Tinfoil Passkey Kit
 
-JavaScript and Swift libraries for wrapping 32-byte keys with passkeys and the
-WebAuthn PRF extension. Both implementations use the same profile-driven wire
-format and can recover records produced by the other.
+JavaScript, Swift, and Kotlin libraries for wrapping 32-byte keys with passkeys
+and the WebAuthn PRF extension. All three use the same profile-driven wire
+format and can recover records produced by the others. The Kotlin library
+wraps and unwraps keys only; the app runs the passkey ceremony.
 
 This kit performs local key wrapping. It does not log users in, authenticate a
 session to a server, or provide hosted storage.
@@ -95,6 +96,52 @@ func protectAndRecover(
 storage based on your threat model. See the compilable
 [Apple example](https://github.com/tinfoilsh/tinfoil-passkey-kit/blob/main/Examples/Apple/README.md).
 
+## Kotlin quickstart
+
+The Kotlin library runs on the JVM and Android. JitPack builds it from each
+release tag:
+
+```kotlin
+repositories { maven("https://jitpack.io") }
+dependencies { implementation("com.github.tinfoilsh:tinfoil-passkey-kit:v<version>") }
+```
+
+It takes PRF output from a ceremony the app runs, such as one through Android's
+Credential Manager with the profile's PRF salt:
+
+```kotlin
+import sh.tinfoil.passkeykit.KeyMaterial
+import sh.tinfoil.passkeykit.PasskeyKeyProfile
+import sh.tinfoil.passkeykit.PrfOutput
+import sh.tinfoil.passkeykit.decodeWrappedKeyRecord
+import sh.tinfoil.passkeykit.encodeWrappedKeyRecord
+import sh.tinfoil.passkeykit.unwrapKey
+import sh.tinfoil.passkeykit.wrapKey
+
+fun protectAndRecover(credentialId: String, prfBytes: ByteArray, keyBytes: ByteArray): KeyMaterial {
+    // Keep every profile field stable for existing records.
+    val profile = PasskeyKeyProfile(
+        version = 1,
+        relyingPartyId = "example.com",
+        prfSalt = "example-key-wrapping".encodeToByteArray(),
+        hkdfInfo = "example-wrapping-key-v1".encodeToByteArray(),
+    )
+    val prfOutput = PrfOutput(prfBytes)
+    val key = KeyMaterial(keyBytes)
+    try {
+        // Persist the encoded record in your application's storage.
+        val record = encodeWrappedKeyRecord(wrapKey(profile, credentialId, prfOutput, key))
+        return unwrapKey(profile, prfOutput, decodeWrappedKeyRecord(record))
+    } finally {
+        prfOutput.erase()
+        key.erase()
+    }
+}
+```
+
+Failures throw `PasskeyKeyException`; branch on its `category`. `PrfOutput` and
+`KeyMaterial` never print their bytes.
+
 ## Documentation
 
 - [API contract](https://github.com/tinfoilsh/tinfoil-passkey-kit/blob/main/docs/api-contract.md)
@@ -112,6 +159,7 @@ npm test
 npm run typecheck
 npm run build
 swift test
+(cd kotlin && ./gradlew check)
 ```
 
 ## License
