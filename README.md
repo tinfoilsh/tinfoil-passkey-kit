@@ -127,12 +127,14 @@ fun protectAndRecover(credentialId: String, prfBytes: ByteArray, keyBytes: ByteA
         hkdfInfo = "example-wrapping-key-v1".encodeToByteArray(),
     )
     val prfOutput = PrfOutput(prfBytes)
+    val key = KeyMaterial(keyBytes)
     try {
         // Persist the encoded record in your application's storage.
-        val record = encodeWrappedKeyRecord(wrapKey(profile, credentialId, prfOutput, KeyMaterial(keyBytes)))
+        val record = encodeWrappedKeyRecord(wrapKey(profile, credentialId, prfOutput, key))
         return unwrapKey(profile, prfOutput, decodeWrappedKeyRecord(record))
     } finally {
         prfOutput.erase()
+        key.erase()
     }
 }
 ```

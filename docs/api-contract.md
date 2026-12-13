@@ -9,11 +9,12 @@ Kotlin ([`kotlin`](../kotlin)) exposes the profile, `WrappedKey`, the
 standalone `wrapKey` and `unwrapKey`, the record codec, and errors, with no
 manager, ceremony, capability, or storage. Non-secret bytes are `ByteArray`.
 PRF output and keys are `PrfOutput` and `KeyMaterial`, which copy their 32
-bytes, never print them, and can be erased; an erased one is refused. Kotlin
-values check their inputs when they are constructed rather than when they are
-used: an invalid `PasskeyKeyProfile`, `WrappedKey`, `PrfOutput`, or
-`KeyMaterial` cannot exist, so the refusals below happen earlier, with the same
-categories.
+bytes, never print them, and can be erased; an erased one is refused and
+equals only itself. Kotlin values check their inputs when they are constructed:
+an invalid `PasskeyKeyProfile`, `WrappedKey`, `PrfOutput`, or `KeyMaterial`
+cannot exist, so the refusals of malformed input below happen at construction,
+with the same categories. A profile mismatch, an erased secret, and an
+authenticated-decryption failure are refused when the value is used.
 
 ## Profile
 

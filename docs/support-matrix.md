@@ -42,7 +42,8 @@ and an unsupported authenticator on real devices used by the release matrix.
 
 ## Android and the JVM
 
-The Kotlin library needs Java 17 or Android, and CI tests it on the JVM. It
-runs no ceremony: PRF support depends on the Credential Manager provider the
-app's ceremony reaches, so test ceremonies on real devices as for the other
-platforms.
+The Kotlin library needs Java 17. CI tests it on the JVM only and states no
+minimum Android API level, so Android apps should run their own tests of it on
+the devices they support. It runs no ceremony: PRF support depends on the
+Credential Manager provider the app's ceremony reaches, so test ceremonies on
+real devices as for the other platforms.
