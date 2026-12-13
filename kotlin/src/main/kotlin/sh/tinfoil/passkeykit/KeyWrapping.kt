@@ -34,7 +34,11 @@ public fun wrapKey(
 
 private fun randomIv(): ByteArray = ByteArray(AES_GCM_IV_BYTES).also(random::nextBytes)
 
-/** [wrapKey] with a chosen IV, for the interoperability vectors only. */
+/**
+ * [wrapKey] with a chosen IV, for the interoperability vectors only. Synthetic,
+ * so that Java, which sees internal top-level functions as public, cannot call it.
+ */
+@JvmSynthetic
 internal fun wrapKeyWithIv(
     profile: PasskeyKeyProfile,
     credentialId: String,
