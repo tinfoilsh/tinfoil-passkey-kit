@@ -91,6 +91,7 @@ export async function createPrfCredential(
   user: PasskeyUser,
   signal: AbortSignal,
   enrollmentAttachment: EnrollmentAttachment,
+  excludeCredentialIds: string[],
 ): Promise<InternalPrfResult> {
   if (!(user?.id instanceof Uint8Array) || user.id.length === 0) {
     throw invalidInput("user.id must be a non-empty Uint8Array");
@@ -124,6 +125,10 @@ export async function createPrfCredential(
         residentKey: "preferred",
         userVerification: "required",
       },
+      excludeCredentials: excludeCredentialIds.map((credentialId) => ({
+        type: "public-key",
+        id: base64UrlToBytes(credentialId) as BufferSource,
+      })),
       timeout: context.timeoutMs,
       extensions: {
         prf: { eval: { first: context.prfInput.slice() } },

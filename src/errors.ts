@@ -4,7 +4,8 @@ export type PasskeyKeyErrorCategory =
   | "timeout"
   | "operation_in_progress"
   | "invalid_input"
-  | "operation_failed";
+  | "operation_failed"
+  | "already_registered";
 
 export class PasskeyKeyError extends Error {
   readonly category: PasskeyKeyErrorCategory;

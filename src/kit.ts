@@ -53,6 +53,13 @@ function mapCeremonyError(error: unknown, operation: string): PasskeyKeyError {
       { cause: error, operation },
     );
   }
+  if (error instanceof DOMException && error.name === "InvalidStateError") {
+    return new PasskeyKeyError(
+      "already_registered",
+      "the authenticator already holds one of the excluded credentials",
+      { cause: error, operation },
+    );
+  }
   if (error instanceof DOMException && error.name === "AbortError") {
     return new PasskeyKeyError("cancelled", "the passkey operation was cancelled", {
       cause: error,
@@ -87,6 +94,16 @@ function copyUser(user: PasskeyUser): PasskeyUser {
     name: user.name,
     displayName: user.displayName,
   };
+}
+
+function copyExcludedCredentialIds(credentialIds: string[] | undefined): string[] {
+  if (credentialIds === undefined) return [];
+  if (!Array.isArray(credentialIds)) {
+    throw invalidInput("excludeCredentialIds must be an array", "createAndWrapKey");
+  }
+  const copied = [...credentialIds];
+  for (const credentialId of copied) validateCredentialId(credentialId);
+  return copied;
 }
 
 function copyWrappedKeys(wrappedKeys: WrappedKey[]): WrappedKey[] {
@@ -325,12 +342,14 @@ export function createPasskeyKeyManager(
     validateKey(input.key, "createAndWrapKey");
     const key = input.key.slice();
     const user = copyUser(input.user);
+    const excludeCredentialIds = copyExcludedCredentialIds(input.excludeCredentialIds);
     const result = await runCeremony("createAndWrapKey", input.signal, (signal) =>
       createPrfCredential(
         context(profile, relyingPartyName, timeoutMs),
         user,
         signal,
         enrollmentAttachment,
+        excludeCredentialIds,
       ),
     );
     recordSuccessfulCredential(result);

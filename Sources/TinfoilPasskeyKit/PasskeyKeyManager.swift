@@ -65,14 +65,26 @@ public final class PasskeyKeyManager {
         await ceremonyDriver.capability(operation: operation)
     }
 
-    public func createAndWrapKey(user: PasskeyUser, key: Data) async throws -> CreatedWrappedKey {
+    /// Creates a passkey for `user` and wraps `key` under it. An authenticator
+    /// that already holds one of `excludeCredentialIds` refuses with
+    /// `PasskeyKeyError.alreadyRegistered` instead of creating a second
+    /// passkey for the user, which would replace that one.
+    public func createAndWrapKey(
+        user: PasskeyUser,
+        key: Data,
+        excludeCredentialIds: [String] = []
+    ) async throws -> CreatedWrappedKey {
         try validate(user: user)
         try KeyWrappingCrypto.validateKey(key)
+        for credentialId in excludeCredentialIds {
+            _ = try ByteCodec.base64URLDecode(credentialId)
+        }
         let result = try await runCeremony(
             request: .create(
                 profile: profile,
                 relyingPartyName: relyingPartyName,
-                user: user
+                user: user,
+                excludeCredentialIds: excludeCredentialIds
             )
         )
         recordSuccessfulCeremony(result)

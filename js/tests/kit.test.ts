@@ -479,6 +479,38 @@ describe("enrollment attachment", () => {
     expect(attachments).toEqual(["platform", undefined]);
   });
 
+  it("excludes the given credentials when creating and refuses malformed ones first", async () => {
+    const excluded: string[][] = [];
+    const create = vi.fn(async (options: CredentialCreationOptions) => {
+      excluded.push(
+        (options.publicKey?.excludeCredentials ?? []).map((descriptor) =>
+          bytesToBase64Url(new Uint8Array(bufferSourceToArrayBuffer(descriptor.id))),
+        ),
+      );
+      return credential({ prf: new Uint8Array(32) });
+    });
+    installCredentials({ create } as Partial<CredentialsContainer>);
+    const manager = createManager();
+
+    await manager.createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID", "BAUG"] });
+    await expect(
+      manager.createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID", "A+"] }),
+    ).rejects.toMatchObject({ category: "invalid_input" });
+
+    expect(excluded).toEqual([["AQID", "BAUG"]]);
+  });
+
+  it("maps a matched excluded credential to already_registered", async () => {
+    installCredentials({
+      create: vi.fn(async () => {
+        throw new DOMException("", "InvalidStateError");
+      }),
+    });
+    await expect(
+      createManager().createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID"] }),
+    ).rejects.toMatchObject({ category: "already_registered" });
+  });
+
   it("keeps the local credential when a roaming authenticator enrolls", async () => {
     const storage = createMemoryPasskeyKeyStorage();
     installCredentials({
