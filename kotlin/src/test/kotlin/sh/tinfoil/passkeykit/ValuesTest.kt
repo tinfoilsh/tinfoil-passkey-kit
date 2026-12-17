@@ -100,7 +100,8 @@ class ValuesTest {
 
     @Test
     fun canonicalCredentialIdsAreAccepted() {
-        for (credentialId in listOf("AQ", "AQI", "AQID", "_-8")) {
+        // The longest is WebAuthn's limit, 1023 bytes; the fixture's malformed 1024 are refused.
+        for (credentialId in listOf("AQ", "AQI", "AQID", "_-8", "A".repeat(1364))) {
             assertEquals(credentialId, vector.wrappedKey.copy(credentialId = credentialId).credentialId)
         }
     }
