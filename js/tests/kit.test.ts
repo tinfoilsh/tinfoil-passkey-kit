@@ -213,6 +213,7 @@ describe("contract flows", () => {
       profile: cached.profile,
       credentialId: cached.credentialId,
       prfOutput: cached.prfOutput,
+      authenticatorAttachment: null,
     });
 
     await expect(manager.rewrapKeyFromCache({ key: new Uint8Array(32) })).resolves.toBeNull();
@@ -351,6 +352,7 @@ describe("contract flows", () => {
           profile: otherProfile,
           credentialId: "AQ",
           prfOutput: new Uint8Array(32),
+          authenticatorAttachment: null,
         }),
         saveCachedPRFResult: () => {},
         loadLocalCredentialId: () => null,
@@ -399,6 +401,7 @@ describe("contract flows", () => {
       profile,
       credentialId: "AQ",
       prfOutput: new Uint8Array(32),
+      authenticatorAttachment: null,
     };
 
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {

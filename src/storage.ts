@@ -6,10 +6,11 @@ export interface CachedPRFResult {
   credentialId: string;
   prfOutput: Uint8Array;
   /**
-   * The attachment of the ceremony that produced the output. A result
-   * without it counts as unknown.
+   * The attachment of the ceremony that produced the output, or `null` when
+   * unknown. Storage must keep it: output of unknown attachment never
+   * rewraps.
    */
-  authenticatorAttachment?: PasskeyAttachment | null;
+  authenticatorAttachment: PasskeyAttachment | null;
 }
 
 export interface PasskeyKeyStorage {

@@ -206,7 +206,7 @@ interface CachedPRFResult {
   profile: PasskeyKeyProfile;
   credentialId: string;
   prfOutput: Uint8Array;
-  authenticatorAttachment?: PasskeyAttachment | null;
+  authenticatorAttachment: PasskeyAttachment | null;
 }
 
 interface PasskeyKeyStorage {
@@ -219,8 +219,9 @@ interface PasskeyKeyStorage {
 ```
 
 Every successful ceremony replaces the cached PRF result, with its attachment,
-but only a `platform` credential becomes the local credential ID. A result a
-host storage returns without an attachment counts as unknown.
+but only a `platform` credential becomes the local credential ID. Storage must
+keep the attachment; a result whose attachment is `null` or missing counts as
+unknown and never rewraps.
 
 No method takes a profile. Each cached result carries a full profile snapshot,
 and the manager rejects it unless the snapshot exactly matches its profile.
