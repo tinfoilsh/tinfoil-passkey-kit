@@ -220,7 +220,9 @@ export async function unwrapKey(
  * the key-encryption key, and each wrapped key has its own. Send it only
  * to remove that wrapped key; store `removalVerifierHex` of it instead.
  * PRF output that does not open `wrapped` is refused with
- * `operation_failed`: its secret would claim another passkey's wrapped key.
+ * `operation_failed`: a server that takes the first verifier sent for a
+ * wrapped key would otherwise let that output's holder remove a wrapped key
+ * its passkey does not open.
  */
 export async function deriveRemovalSecret(
   profile: PasskeyKeyProfile,
@@ -230,8 +232,12 @@ export async function deriveRemovalSecret(
   const validatedProfile = copyAndValidateProfile(profile);
   validateWrappedKey(wrapped, validatedProfile);
   validatePrfOutput(prfOutput);
-  (await unwrapKey(validatedProfile, prfOutput, wrapped, "deriveRemovalSecret")).fill(0);
-  return deriveOpenedRemovalSecret(prfOutput, wrapped);
+  // The secret must come from the very output and wrapped key that opened,
+  // whatever the caller changes while the key is opened.
+  const output = prfOutput.slice();
+  const opened = { ...wrapped, profile: validatedProfile };
+  (await unwrapKey(validatedProfile, output, opened, "deriveRemovalSecret")).fill(0);
+  return deriveOpenedRemovalSecret(output, opened);
 }
 
 /**

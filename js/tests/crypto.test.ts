@@ -217,6 +217,16 @@ describe("removal secret", () => {
     }
   });
 
+  it("derives from the PRF output and wrapped key it was given, though the caller changes them", async () => {
+    const wrapped = wrappedFromFixture(javascriptVector);
+    const prfOutput = hexToBytes(javascriptVector.prfOutputHex);
+    const pending = deriveRemovalSecret(wrapped.profile, prfOutput, wrapped);
+    prfOutput.set(hexToBytes(fixtures.negative.nonOpeningPrfOutputHex));
+    wrapped.kekIvHex = fixtures.vectors.sameOutputOtherIv.wrappedKey.kekIvHex;
+
+    expect(bytesToHex(await pending)).toBe(javascriptVector.removalSecretHex);
+  });
+
   it("encodes only a removal secret of the right length", () => {
     expect(() => removalSecretHex(new Uint8Array(31))).toThrow(
       expect.objectContaining({ category: "invalid_input" }),
