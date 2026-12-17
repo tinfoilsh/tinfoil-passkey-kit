@@ -22,6 +22,7 @@ export interface InternalPrfResult {
 
 export interface InternalCreatedResult extends InternalPrfResult {
   aaguid: string | null;
+  transports: string[];
 }
 
 interface PrfExtensionResults {
@@ -77,6 +78,20 @@ function aaguidOf(credential: PublicKeyCredential): string | null {
   if (aaguid.every((byte) => byte === 0)) return null;
   const hex = Array.from(aaguid, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** The transports a registration reports, or none where the browser does not say. */
+function transportsOf(credential: PublicKeyCredential): string[] {
+  const response = credential.response as Partial<AuthenticatorAttestationResponse> | undefined;
+  if (typeof response?.getTransports !== "function") return [];
+  try {
+    const transports: unknown = response.getTransports();
+    return Array.isArray(transports)
+      ? transports.filter((transport): transport is string => typeof transport === "string")
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 function resultFromCredential(credential: PublicKeyCredential): InternalPrfResult {
@@ -200,10 +215,10 @@ export async function createPrfCredential(
   if (!extension?.enabled) {
     throw new PasskeyKeyError("unsupported", "the authenticator does not support PRF");
   }
-  const aaguid = aaguidOf(credential);
-  if (extension.results?.first) return { ...resultFromCredential(credential), aaguid };
+  const registration = { aaguid: aaguidOf(credential), transports: transportsOf(credential) };
+  if (extension.results?.first) return { ...resultFromCredential(credential), ...registration };
 
-  return { ...(await evaluatePrfCredential(context, [credentialId(credential)], signal)), aaguid };
+  return { ...(await evaluatePrfCredential(context, [credentialId(credential)], signal)), ...registration };
 }
 
 export async function evaluatePrfCredential(

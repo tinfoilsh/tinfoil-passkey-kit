@@ -99,7 +99,10 @@ defaults to 60 seconds.
   JavaScript `createAndWrapKey` also reports `aaguid`, the authenticator's
   AAGUID as a lowercase UUID when the registration discloses one and it is not
   all zeros, otherwise `null`; it names the password manager, unverified, for
-  display only.
+  display only. It also reports `transports`, the registration's
+  `getTransports()`, or an empty list where the browser does not report them:
+  with the attachment, they tell a passkey on this device or a security key
+  from one created on a phone over the cross-device flow.
 - `wrapKeyWithPRFResult` and `unwrapKeyWithPRFResult` wrap or unwrap with that
   output, and the standalone `wrapKey` and `unwrapKey` functions do the same
   with an explicit profile and no manager. These never start a ceremony, occupy

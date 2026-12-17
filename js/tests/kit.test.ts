@@ -103,14 +103,14 @@ describe("contract flows", () => {
     expect(created.removalVerifierHex).toBe(await removalVerifierHex(secret));
   });
 
-  it("reports the AAGUID a registration discloses, and none otherwise", async () => {
+  it("reports the AAGUID and transports a registration discloses, and none otherwise", async () => {
     const userPresentVerified = 0x05;
     const attestedCredential = 0x40;
     const disclosed = [
       0xea, 0x9b, 0x8d, 0x66, 0x4d, 0x01, 0x1d, 0x21,
       0x3c, 0xe4, 0xb6, 0xb4, 0x8c, 0xb5, 0x75, 0xd4,
     ];
-    const registration = (flags: number, aaguid: number[]) => ({
+    const registration = (flags: number, aaguid: number[], transports?: string[]) => ({
       ...credential({ prf: new Uint8Array(32) }),
       response: {
         getAuthenticatorData: () => {
@@ -119,22 +119,28 @@ describe("contract flows", () => {
           data.set(aaguid, 37);
           return data.buffer;
         },
+        ...(transports ? { getTransports: () => transports } : {}),
       },
     });
     const create = vi
       .fn()
-      .mockResolvedValueOnce(registration(userPresentVerified | attestedCredential, disclosed))
+      .mockResolvedValueOnce(registration(userPresentVerified | attestedCredential, disclosed, ["usb", "nfc"]))
       .mockResolvedValueOnce(registration(userPresentVerified | attestedCredential, new Array(16).fill(0)))
       .mockResolvedValueOnce(registration(userPresentVerified, disclosed));
     installCredentials({ create } as Partial<CredentialsContainer>);
     const manager = createManager();
 
-    const aaguids = [];
+    const created = [];
     for (let index = 0; index < 3; index++) {
-      aaguids.push((await manager.createAndWrapKey({ user, key: new Uint8Array(32) })).aaguid);
+      const { aaguid, transports } = await manager.createAndWrapKey({ user, key: new Uint8Array(32) });
+      created.push({ aaguid, transports });
     }
 
-    expect(aaguids).toEqual(["ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4", null, null]);
+    expect(created).toEqual([
+      { aaguid: "ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4", transports: ["usb", "nfc"] },
+      { aaguid: null, transports: [] },
+      { aaguid: null, transports: [] },
+    ]);
   });
 
   it("rewraps from the cache only output from a passkey on this device", async () => {

@@ -110,6 +110,7 @@ type CreatedWrappedKeyFields = Assert<
     | "authenticatorAttachment"
     | "removalVerifierHex"
     | "aaguid"
+    | "transports"
   >
 >;
 type EvaluatedCredentialFields = Assert<

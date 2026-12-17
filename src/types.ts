@@ -51,6 +51,12 @@ export interface CreatedWrappedKey {
    * unverified: for display only.
    */
   aaguid: string | null;
+  /**
+   * The transports the registration reports, such as `internal`, `hybrid`, or
+   * `usb`, as `getTransports()` gives them, or an empty list where the
+   * browser does not report them.
+   */
+  transports: string[];
 }
 
 export interface RecoverKeyInput {

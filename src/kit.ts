@@ -370,6 +370,7 @@ export function createPasskeyKeyManager(
       authenticatorAttachment: result.authenticatorAttachment,
       removalVerifierHex: await removalVerifierOf(wrappedKey, result.prfOutput),
       aaguid: result.aaguid,
+      transports: result.transports,
     };
   }
 
