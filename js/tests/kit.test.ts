@@ -379,6 +379,16 @@ describe("contract flows", () => {
     ).rejects.toMatchObject({ category: "invalid_input" });
   });
 
+  it("names the call that refused a credential ID to wrap under", async () => {
+    await expect(
+      createManager().wrapKeyWithPRFResult({
+        keyMaterial: new Uint8Array(32),
+        credentialId: "A".repeat(1366),
+        prfResult: { output: new Uint8Array(32) },
+      }),
+    ).rejects.toMatchObject({ category: "invalid_input", operation: "wrapKeyWithPRFResult" });
+  });
+
   it("skips malformed credential IDs during direct evaluation", async () => {
     const prf = new Uint8Array(32).fill(3);
     const get = vi.fn(async (options: CredentialRequestOptions) => {
@@ -477,6 +487,65 @@ describe("enrollment attachment", () => {
       key: new Uint8Array(32),
     });
     expect(attachments).toEqual(["platform", undefined]);
+  });
+
+  it("excludes the given credentials when creating and refuses malformed ones first", async () => {
+    const excluded: string[][] = [];
+    const create = vi.fn(async (options: CredentialCreationOptions) => {
+      excluded.push(
+        (options.publicKey?.excludeCredentials ?? []).map((descriptor) =>
+          bytesToBase64Url(new Uint8Array(bufferSourceToArrayBuffer(descriptor.id))),
+        ),
+      );
+      return credential({ prf: new Uint8Array(32) });
+    });
+    installCredentials({ create } as Partial<CredentialsContainer>);
+    const manager = createManager();
+
+    await manager.createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID", "BAUG"] });
+    for (const malformed of ["A+", "A".repeat(1366)]) {
+      await expect(
+        manager.createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID", malformed] }),
+      ).rejects.toMatchObject({ category: "invalid_input", operation: "createAndWrapKey" });
+    }
+
+    expect(excluded).toEqual([["AQID", "BAUG"]]);
+  });
+
+  it("maps InvalidStateError to already_registered only when creation excluded credentials", async () => {
+    const refusing = (name: string) =>
+      vi.fn(async () => {
+        throw new DOMException("", name);
+      });
+    const createRefused = (name: string, excludeCredentialIds?: string[]) => {
+      installCredentials({ create: refusing(name) });
+      return createManager().createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds });
+    };
+
+    await expect(createRefused("InvalidStateError", ["AQID"])).rejects.toMatchObject({
+      category: "already_registered",
+      operation: "createAndWrapKey",
+    });
+    // Without exclusions it means something else, such as a request already pending.
+    for (const excluded of [undefined, []]) {
+      await expect(createRefused("InvalidStateError", excluded)).rejects.toMatchObject({
+        category: "operation_failed",
+      });
+    }
+    for (const name of ["SecurityError", "NotSupportedError", "UnknownError"]) {
+      await expect(createRefused(name, ["AQID"])).rejects.toMatchObject({ category: "operation_failed" });
+    }
+    await expect(createRefused("AbortError", ["AQID"])).rejects.toMatchObject({ category: "cancelled" });
+
+    // A passkey was created: its PRF follow-up refusing is no match.
+    installCredentials({ create: vi.fn(async () => credential()), get: refusing("InvalidStateError") });
+    await expect(
+      createManager().createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID"] }),
+    ).rejects.toMatchObject({ category: "operation_failed" });
+    installCredentials({ get: refusing("InvalidStateError") });
+    await expect(
+      createManager().evaluateCredential({ credentialIds: ["AQID"] }),
+    ).rejects.toMatchObject({ category: "operation_failed" });
   });
 
   it("keeps the local credential when a roaming authenticator enrolls", async () => {

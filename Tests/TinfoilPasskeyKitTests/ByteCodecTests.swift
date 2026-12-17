@@ -12,6 +12,15 @@ final class ByteCodecTests: XCTestCase {
         XCTAssertEqual(try ByteCodec.base64URLDecode(encoded), bytes)
     }
 
+    func testACredentialIDIsAtMostWebAuthnsLongest() throws {
+        XCTAssertEqual(try ByteCodec.credentialIDDecode(String(repeating: "A", count: 1364)).count, 1023)
+        XCTAssertThrowsError(try ByteCodec.credentialIDDecode(String(repeating: "A", count: 1366))) { error in
+            guard case PasskeyKeyError.invalidInput = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
+
     func testMalformedEncodingsAreInvalidInput() {
         for value in ["abc", "0G", "0g"] {
             XCTAssertThrowsError(try ByteCodec.hexDecode(value)) { error in

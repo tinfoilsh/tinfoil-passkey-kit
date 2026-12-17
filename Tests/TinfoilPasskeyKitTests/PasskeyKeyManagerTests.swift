@@ -35,10 +35,26 @@ final class PasskeyKeyManagerTests: XCTestCase {
             RecoveredKey(credentialId: "AQID", key: key, authenticatorAttachment: .crossPlatform)
         )
         XCTAssertEqual(try storage.loadCachedPRFResult()?.profile, profile)
-        guard case .create(_, let relyingPartyName, _) = driver.requests[0] else {
+        guard case .create(_, let relyingPartyName, _, _) = driver.requests[0] else {
             return XCTFail("Expected creation request")
         }
         XCTAssertEqual(relyingPartyName, "Example")
+    }
+
+    func testCreationExcludesTheGivenCredentialsAndRefusesMalformedOnesFirst() async throws {
+        let driver = TestCeremonyDriver(behaviors: [.immediate(.success(result()))])
+        let manager = try makeManager(driver: driver)
+
+        _ = try await manager.createAndWrapKey(user: user, key: key, excludeCredentialIds: ["AQID", "BAUG"])
+        await assertError(.invalidInput) {
+            _ = try await manager.createAndWrapKey(user: self.user, key: self.key, excludeCredentialIds: ["AQID", "A+"])
+        }
+
+        XCTAssertEqual(driver.requests.count, 1)
+        guard case .create(_, _, _, let excluded) = driver.requests[0] else {
+            return XCTFail("Expected creation request")
+        }
+        XCTAssertEqual(excluded, ["AQID", "BAUG"])
     }
 
     func testRejectsProfileMismatchMalformedInputAndOpaqueHandleLimit() async throws {

@@ -107,8 +107,16 @@ describe("key wrapping interoperability", () => {
     );
   });
 
+  it("names wrapKey when it refuses a credential ID", async () => {
+    await expect(
+      wrapKey(profile, "A".repeat(1366), hexToBytes(javascriptVector.prfOutputHex), new Uint8Array(32)),
+    ).rejects.toMatchObject({ category: "invalid_input", operation: "wrapKey" });
+  });
+
   it("accepts fixture canonical credential IDs", () => {
     expect(() => validateCredentialId("AQ")).not.toThrow();
+    // 1023 bytes, WebAuthn's longest; the fixture's malformed 1024 are refused.
+    expect(() => validateCredentialId("A".repeat(1364))).not.toThrow();
     for (const vector of Object.values(fixtures.vectors)) {
       expect(() => validateCredentialId(vector.wrappedKey.credentialId)).not.toThrow();
     }

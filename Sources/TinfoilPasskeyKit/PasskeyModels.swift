@@ -185,6 +185,9 @@ public enum PasskeyKeyError: Error, @unchecked Sendable {
     case operationInProgress
     case invalidInput(diagnostic: String? = nil, underlying: Error? = nil)
     case operationFailed(diagnostic: String? = nil, underlying: Error? = nil)
+    /// The authenticator already holds one of the credentials a creation
+    /// excluded; use that passkey instead.
+    case alreadyRegistered(diagnostic: String? = nil, underlying: Error? = nil)
 
     public var underlyingError: Error? {
         switch self {
@@ -192,7 +195,8 @@ public enum PasskeyKeyError: Error, @unchecked Sendable {
              .cancelled(_, let underlying),
              .timeout(_, let underlying),
              .invalidInput(_, let underlying),
-             .operationFailed(_, let underlying):
+             .operationFailed(_, let underlying),
+             .alreadyRegistered(_, let underlying):
             return underlying
         case .operationInProgress:
             return nil
@@ -215,6 +219,8 @@ extension PasskeyKeyError: LocalizedError {
             return diagnostic ?? "The passkey operation received invalid input"
         case .operationFailed(let diagnostic, _):
             return diagnostic ?? "The passkey operation failed"
+        case .alreadyRegistered(let diagnostic, _):
+            return diagnostic ?? "The authenticator already holds one of the user's passkeys"
         }
     }
 }

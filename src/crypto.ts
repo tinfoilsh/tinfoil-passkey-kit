@@ -12,6 +12,8 @@ const PRF_OUTPUT_BYTES = 32;
 const AES_GCM_IV_BYTES = 12;
 const AES_GCM_TAG_BYTES = 16;
 const REMOVAL_SECRET_BYTES = 32;
+// WebAuthn's limit on a credential ID's length.
+const MAX_CREDENTIAL_ID_BYTES = 1023;
 const REMOVAL_SECRET_INFO = new TextEncoder().encode("tinfoil-passkey-kit-removal-v1");
 export const PROFILE_KEYS = [
   "version",
@@ -63,29 +65,35 @@ export function profilesEqual(
   );
 }
 
-export function decodeCanonicalBase64Url(value: unknown, field: string): Uint8Array {
+export function decodeCanonicalBase64Url(
+  value: unknown,
+  field: string,
+  operation?: string,
+): Uint8Array {
   if (
     typeof value !== "string" ||
     value.length === 0 ||
     !/^[A-Za-z0-9_-]+$/.test(value) ||
     value.length % 4 === 1
   ) {
-    throw invalidInput(`${field} must be unpadded base64url`);
+    throw invalidInput(`${field} must be unpadded base64url`, operation);
   }
   try {
     const bytes = base64UrlToBytes(value);
     if (bytes.length === 0 || bytesToBase64Url(bytes) !== value) {
-      throw invalidInput(`${field} must use canonical unpadded base64url`);
+      throw invalidInput(`${field} must use canonical unpadded base64url`, operation);
     }
     return bytes;
   } catch (cause) {
     if (cause instanceof PasskeyKeyError) throw cause;
-    throw invalidInput(`${field} must be unpadded base64url`);
+    throw invalidInput(`${field} must be unpadded base64url`, operation);
   }
 }
 
-export function validateCredentialId(credentialId: string): void {
-  decodeCanonicalBase64Url(credentialId, "credentialId");
+export function validateCredentialId(credentialId: string, operation?: string): void {
+  if (decodeCanonicalBase64Url(credentialId, "credentialId", operation).length > MAX_CREDENTIAL_ID_BYTES) {
+    throw invalidInput(`credentialId must be at most ${MAX_CREDENTIAL_ID_BYTES} bytes`, operation);
+  }
 }
 
 export function validateKey(key: Uint8Array, operation?: string): void {
@@ -159,7 +167,7 @@ export async function wrapKey(
   operation = "wrapKey",
 ): Promise<WrappedKey> {
   const validatedProfile = copyAndValidateProfile(profile);
-  validateCredentialId(credentialId);
+  validateCredentialId(credentialId, operation);
   validateKey(key, operation);
   try {
     const wrappingKey = await deriveWrappingKey(prfOutput, validatedProfile);

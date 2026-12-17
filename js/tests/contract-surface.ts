@@ -75,7 +75,7 @@ type ManagerConfigFields = Assert<
   >
 >;
 type CreateInputFields = Assert<
-  Equal<keyof CreateAndWrapKeyInput, "user" | "key" | "signal">
+  Equal<keyof CreateAndWrapKeyInput, "user" | "key" | "excludeCredentialIds" | "signal">
 >;
 type RecoverInputFields = Assert<
   Equal<

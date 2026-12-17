@@ -45,8 +45,9 @@ interface WrappedKeyRecord {
 
 - The record has exactly these fields, and record and profile versions must
   both be `1`.
-- `prfSalt`, `hkdfInfo`, and `credentialId` are unpadded base64url. The two hex
-  fields are lowercase.
+- `prfSalt`, `hkdfInfo`, and `credentialId` are unpadded base64url. A
+  `credentialId` is canonical and 1 to 1023 bytes, WebAuthn's limit, wherever
+  the kit takes one. The two hex fields are lowercase.
 - `encodeWrappedKeyRecord` emits UTF-8 JSON in the shown key order with no
   insignificant whitespace (Swift returns `Data`, Kotlin a `String`). `decodeWrappedKeyRecord`
   accepts any key order and insignificant whitespace, but rejects missing or
@@ -65,7 +66,13 @@ defaults to 60 seconds.
 - `createAndWrapKey` creates a passkey for the user and wraps a 32-byte key,
   embedding the manager profile in the `WrappedKey`. The user `id` is a stable
   opaque handle, `name` is the account identifier, and `displayName` defaults
-  to `name`. Creation is always interactive.
+  to `name`. Creation is always interactive. An authenticator keeps one passkey
+  per relying party and user handle, so a second one replaces the first; pass
+  every credential ID the user already has as `excludeCredentialIds`, and an
+  authenticator reporting that it holds one of them refuses with
+  `already_registered` instead. Apple's path for saving a passkey on another
+  device reports a match as `operation_failed`; no passkey is created either
+  way.
 - `recoverKey` skips wrapped keys that are malformed or whose profile differs
   from the manager's, failing with `invalid_input` only when none remain. It
   authenticates only against the remaining credential IDs and returns the
@@ -155,6 +162,8 @@ category.
 - `operation_in_progress`: the manager already has an active ceremony.
 - `invalid_input`: the profile, credential metadata, wrapped fields, or key is invalid.
 - `operation_failed`: authorization, random generation, derivation, or authenticated decryption failed.
+- `already_registered`: the authenticator already holds a credential that creation excluded. Only
+  JavaScript and Swift creation raise it; Kotlin has no ceremony.
 
 WebAuthn `NotAllowed` maps to `cancelled` because it can mean either a
 dismissed prompt or no eligible credential.

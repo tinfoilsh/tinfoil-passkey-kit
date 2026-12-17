@@ -4,6 +4,8 @@ enum ByteCodec {
     private static let base64QuantumCharacterCount = 4
     private static let hexCharacterCountPerByte = 2
     private static let hexRadix = 16
+    // WebAuthn's limit on a credential ID's length.
+    private static let maxCredentialIDByteCount = 1023
     private static let lowercaseHexDigits = Set("0123456789abcdef")
 
     static func base64URLEncode(_ data: Data) -> String {
@@ -35,6 +37,16 @@ enum ByteCodec {
             throw PasskeyKeyError.invalidInput(diagnostic: "\(field) must be unpadded base64url")
         }
         return data
+    }
+
+    /// A WebAuthn credential ID, which is canonical unpadded base64url of at
+    /// most 1023 bytes.
+    static func credentialIDDecode(_ credentialId: String) throws -> Data {
+        let decoded = try base64URLDecode(credentialId)
+        guard decoded.count <= maxCredentialIDByteCount else {
+            throw PasskeyKeyError.invalidInput(diagnostic: "credential ID must be at most 1023 bytes")
+        }
+        return decoded
     }
 
     static func hexEncode(_ data: Data) -> String {

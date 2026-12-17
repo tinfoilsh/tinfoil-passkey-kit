@@ -89,6 +89,16 @@ function copyUser(user: PasskeyUser): PasskeyUser {
   };
 }
 
+function copyExcludedCredentialIds(credentialIds: string[] | undefined): string[] {
+  if (credentialIds === undefined) return [];
+  if (!Array.isArray(credentialIds)) {
+    throw invalidInput("excludeCredentialIds must be an array", "createAndWrapKey");
+  }
+  const copied = [...credentialIds];
+  for (const credentialId of copied) validateCredentialId(credentialId, "createAndWrapKey");
+  return copied;
+}
+
 function copyWrappedKeys(wrappedKeys: WrappedKey[]): WrappedKey[] {
   if (!Array.isArray(wrappedKeys) || wrappedKeys.length === 0) {
     throw invalidInput("at least one wrapped key is required");
@@ -294,7 +304,7 @@ export function createPasskeyKeyManager(
   ): Promise<WrappedKey> {
     if (!input || typeof input !== "object") throw invalidInput("input is required", operation);
     validateKey(input.keyMaterial, operation);
-    validateCredentialId(input.credentialId);
+    validateCredentialId(input.credentialId, operation);
     const keyMaterial = input.keyMaterial.slice();
     const prfOutput = copyPRFOutput(input.prfResult, operation);
     return wrapKey(
@@ -325,12 +335,14 @@ export function createPasskeyKeyManager(
     validateKey(input.key, "createAndWrapKey");
     const key = input.key.slice();
     const user = copyUser(input.user);
+    const excludeCredentialIds = copyExcludedCredentialIds(input.excludeCredentialIds);
     const result = await runCeremony("createAndWrapKey", input.signal, (signal) =>
       createPrfCredential(
         context(profile, relyingPartyName, timeoutMs),
         user,
         signal,
         enrollmentAttachment,
+        excludeCredentialIds,
       ),
     );
     recordSuccessfulCredential(result);

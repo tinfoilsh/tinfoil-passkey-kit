@@ -18,7 +18,8 @@ enum CeremonyRequest: Sendable {
     case create(
         profile: PasskeyKeyProfile,
         relyingPartyName: String,
-        user: PasskeyUser
+        user: PasskeyUser,
+        excludeCredentialIds: [String]
     )
     case recover(
         profile: PasskeyKeyProfile,
@@ -95,19 +96,14 @@ private final class ApplePasskeyCeremonyController: NSObject, CeremonyControllin
 
     func start(_ request: CeremonyRequest) throws {
         switch request {
-        case .create(let profile, _, let user):
+        case .create(let profile, _, let user, let excludeCredentialIds):
             fallbackProfile = profile
-            let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(
-                relyingPartyIdentifier: profile.relyingPartyId
+            let registration = try registrationRequest(
+                profile: profile,
+                user: user,
+                excludeCredentialIds: excludeCredentialIds,
+                challenge: try randomChallenge()
             )
-            let registration = provider.createCredentialRegistrationRequest(
-                challenge: try randomChallenge(),
-                name: user.name,
-                userID: user.id
-            )
-            registration.displayName = user.displayName ?? user.name
-            registration.userVerificationPreference = .required
-            registration.prf = .inputValues(.saltInput1(profile.prfSalt))
             perform(requests: [registration], interaction: .interactive)
         case .recover(let profile, let credentialIds, let interaction):
             try performRecovery(
@@ -128,7 +124,7 @@ private final class ApplePasskeyCeremonyController: NSObject, CeremonyControllin
         credentialIds: [String],
         interaction: PasskeyInteraction
     ) throws {
-        let ids = try credentialIds.map { try ByteCodec.base64URLDecode($0) }
+        let ids = try credentialIds.map { try ByteCodec.credentialIDDecode($0) }
         let platformProvider = ASAuthorizationPlatformPublicKeyCredentialProvider(
             relyingPartyIdentifier: profile.relyingPartyId
         )
@@ -280,20 +276,60 @@ extension ApplePasskeyCeremonyController: ASAuthorizationControllerDelegate {
         controller: ASAuthorizationController,
         didCompleteWithError error: Error
     ) {
-        if let authorizationError = error as? ASAuthorizationError,
-           authorizationError.code == .canceled {
-            let diagnostic = createdCredentialId == nil
-                ? nil
-                : "a passkey was created, but PRF evaluation was cancelled; no wrapped key is available"
-            finish(.failure(PasskeyKeyError.cancelled(
-                diagnostic: diagnostic,
-                underlying: error
-            )))
-        } else {
-            finish(.failure(PasskeyKeyError.operationFailed(
-                diagnostic: "passkey authorization failed",
-                underlying: error
-            )))
-        }
+        finish(.failure(passkeyKeyError(
+            fromAuthorizationError: error,
+            createdCredentialId: createdCredentialId
+        )))
+    }
+}
+
+/// A platform passkey registration request for `user`. An authenticator that
+/// already holds one of `excludeCredentialIds` refuses it rather than create
+/// a second passkey for the user, which would replace the first in that
+/// authenticator.
+func registrationRequest(
+    profile: PasskeyKeyProfile,
+    user: PasskeyUser,
+    excludeCredentialIds: [String],
+    challenge: Data
+) throws -> ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest {
+    let excluded = try excludeCredentialIds.map {
+        ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: try ByteCodec.credentialIDDecode($0))
+    }
+    let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(
+        relyingPartyIdentifier: profile.relyingPartyId
+    )
+    let registration = provider.createCredentialRegistrationRequest(
+        challenge: challenge,
+        name: user.name,
+        userID: user.id
+    )
+    registration.displayName = user.displayName ?? user.name
+    registration.userVerificationPreference = .required
+    registration.prf = .inputValues(.saltInput1(profile.prfSalt))
+    registration.excludedCredentials = excluded
+    return registration
+}
+
+/// The kit's error for a failed authorization.
+func passkeyKeyError(
+    fromAuthorizationError error: Error,
+    createdCredentialId: String?
+) -> PasskeyKeyError {
+    switch (error as? ASAuthorizationError)?.code {
+    case .canceled:
+        let diagnostic = createdCredentialId == nil
+            ? nil
+            : "a passkey was created, but PRF evaluation was cancelled; no wrapped key is available"
+        return .cancelled(diagnostic: diagnostic, underlying: error)
+    // Only creation matches an excluded credential; once a passkey was
+    // created, the error is its PRF evaluation's.
+    case .matchedExcludedCredential where createdCredentialId == nil:
+        return .alreadyRegistered(
+            diagnostic: "the authenticator already holds one of the excluded credentials",
+            underlying: error
+        )
+    default:
+        return .operationFailed(diagnostic: "passkey authorization failed", underlying: error)
     }
 }
