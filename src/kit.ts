@@ -95,13 +95,17 @@ async function removalVerifierOf(wrapped: WrappedKey, prfOutput: Uint8Array): Pr
   return removalVerifierHex(await deriveRemovalSecret(wrapped.profile, prfOutput, wrapped));
 }
 
-function copyExcludedCredentialIds(credentialIds: string[] | undefined): string[] {
+function copyCredentialIds(
+  credentialIds: string[] | undefined,
+  field: string,
+  operation: string,
+): string[] {
   if (credentialIds === undefined) return [];
   if (!Array.isArray(credentialIds)) {
-    throw invalidInput("excludeCredentialIds must be an array", "createAndWrapKey");
+    throw invalidInput(`${field} must be an array`, operation);
   }
   const copied = [...credentialIds];
-  for (const credentialId of copied) validateCredentialId(credentialId, "createAndWrapKey");
+  for (const credentialId of copied) validateCredentialId(credentialId, operation);
   return copied;
 }
 
@@ -345,7 +349,11 @@ export function createPasskeyKeyManager(
     validateKey(input.key, "createAndWrapKey");
     const key = input.key.slice();
     const user = copyUser(input.user);
-    const excludeCredentialIds = copyExcludedCredentialIds(input.excludeCredentialIds);
+    const excludeCredentialIds = copyCredentialIds(
+      input.excludeCredentialIds,
+      "excludeCredentialIds",
+      "createAndWrapKey",
+    );
     const result = await runCeremony("createAndWrapKey", input.signal, (signal) =>
       createPrfCredential(
         context(profile, relyingPartyName, timeoutMs),
@@ -515,10 +523,22 @@ export function createPasskeyKeyManager(
     async rewrapKeyFromCache(input) {
       if (!input || typeof input !== "object") throw invalidInput("input is required");
       validateKey(input.key, "rewrapKeyFromCache");
+      const securityKeys = copyCredentialIds(
+        input.allowCrossPlatformCredentialIds,
+        "allowCrossPlatformCredentialIds",
+        "rewrapKeyFromCache",
+      );
       const cached = loadCachedResult();
+      if (!cached) return null;
       // Output from a passkey on another device may differ from what that
-      // device gets for the same passkey, so only this device's wraps.
-      if (cached?.authenticatorAttachment !== "platform") return null;
+      // device gets for the same passkey, so only this device's wraps, or a
+      // security key's, which is the same everywhere, once the caller says
+      // the credential is one.
+      const wraps =
+        cached.authenticatorAttachment === "platform" ||
+        (cached.authenticatorAttachment === "cross-platform" &&
+          securityKeys.includes(cached.credentialId));
+      if (!wraps) return null;
       return wrapKeyWithPRFResult(
         {
           keyMaterial: input.key,

@@ -158,6 +158,30 @@ describe("contract flows", () => {
     ).resolves.toMatchObject({ authenticatorAttachment: "cross-platform" });
   });
 
+  it("rewraps from another device's output only for a credential the caller says is a security key", async () => {
+    const { created, manager, storage } = await createFixture();
+    await manager.recoverKey({ wrappedKeys: [created.wrappedKey] });
+    expect(storage.loadCachedPRFResult()?.authenticatorAttachment).toBe("cross-platform");
+    const key = new Uint8Array(32).fill(7);
+
+    await expect(
+      manager.rewrapKeyFromCache({ key, allowCrossPlatformCredentialIds: ["BAUG"] }),
+    ).resolves.toBeNull();
+    const rewrapped = await manager.rewrapKeyFromCache({
+      key,
+      allowCrossPlatformCredentialIds: ["BAUG", created.credentialId],
+    });
+    expect(rewrapped?.credentialId).toBe(created.credentialId);
+    await expect(
+      manager.recoverKeyFromCache({ wrappedKeys: [rewrapped!] }),
+    ).resolves.toMatchObject({ key });
+    for (const malformed of ["AQID=", "A".repeat(1366)]) {
+      await expect(
+        manager.rewrapKeyFromCache({ key, allowCrossPlatformCredentialIds: [malformed] }),
+      ).rejects.toMatchObject({ category: "invalid_input", operation: "rewrapKeyFromCache" });
+    }
+  });
+
   it("never rewraps with a cached result saved without its attachment", async () => {
     const { created, manager, storage } = await createFixture();
     const cached = storage.loadCachedPRFResult()!;
@@ -168,6 +192,12 @@ describe("contract flows", () => {
     });
 
     await expect(manager.rewrapKeyFromCache({ key: new Uint8Array(32) })).resolves.toBeNull();
+    await expect(
+      manager.rewrapKeyFromCache({
+        key: new Uint8Array(32),
+        allowCrossPlatformCredentialIds: [cached.credentialId],
+      }),
+    ).resolves.toBeNull();
     await expect(
       manager.recoverKeyFromCache({ wrappedKeys: [created.wrappedKey] }),
     ).resolves.toMatchObject({ authenticatorAttachment: null });

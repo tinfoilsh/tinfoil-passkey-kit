@@ -83,7 +83,9 @@ type RecoverInputFields = Assert<
     "wrappedKeys" | "preferredCredentialId" | "signal" | "interaction"
   >
 >;
-type RewrapInputFields = Assert<Equal<keyof RewrapKeyInput, "key">>;
+type RewrapInputFields = Assert<
+  Equal<keyof RewrapKeyInput, "key" | "allowCrossPlatformCredentialIds">
+>;
 type WrapWithPRFInputFields = Assert<
   Equal<
     keyof WrapKeyWithPRFResultInput,

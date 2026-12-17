@@ -104,6 +104,12 @@ export interface RecoveredKey {
 
 export interface RewrapKeyInput {
   key: Uint8Array;
+  /**
+   * Credential IDs the caller knows to be security keys, whose output is the
+   * same on every device: a result cached from a `cross-platform` ceremony
+   * with one of them wraps too. None by default.
+   */
+  allowCrossPlatformCredentialIds?: string[];
 }
 
 export interface PasskeyKeyManagerConfig {

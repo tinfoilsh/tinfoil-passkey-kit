@@ -222,6 +222,16 @@ final class PasskeyKeyManagerTests: XCTestCase {
         XCTAssertEqual(try storage.loadLocalCredentialId(), "AQ")
         // Another device's output unlocks but never wraps.
         XCTAssertNil(try manager.rewrapKeyFromCache(key: key))
+        // Unless the caller says the credential is a security key.
+        XCTAssertNil(try manager.rewrapKeyFromCache(key: key, allowCrossPlatformCredentialIds: ["AQ"]))
+        let rewrapped = try XCTUnwrap(try manager.rewrapKeyFromCache(key: key, allowCrossPlatformCredentialIds: ["AQ", "Ag"]))
+        XCTAssertEqual(rewrapped.credentialId, "Ag")
+        XCTAssertEqual(try manager.recoverKeyFromCache(wrappedKeys: [rewrapped])?.key, key)
+        XCTAssertThrowsError(try manager.rewrapKeyFromCache(key: key, allowCrossPlatformCredentialIds: ["Ag=="])) { error in
+            guard case PasskeyKeyError.invalidInput = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
         let roaming = fixtureWrappedKey(credentialId: "Ag", prfOutput: Data(repeating: 4, count: 32))
         let cached = try manager.recoverKeyFromCache(wrappedKeys: [roaming])
         XCTAssertEqual(cached, RecoveredKey(
@@ -246,6 +256,7 @@ final class PasskeyKeyManagerTests: XCTestCase {
         ))
 
         XCTAssertNil(try manager.rewrapKeyFromCache(key: key))
+        XCTAssertNil(try manager.rewrapKeyFromCache(key: key, allowCrossPlatformCredentialIds: ["AQ"]))
     }
 
     func testPreferredCredentialAndImmediateModeReachDriver() async throws {

@@ -210,11 +210,31 @@ public final class PasskeyKeyManager {
         }
     }
 
-    public func rewrapKeyFromCache(key: Data) throws -> WrappedKey? {
+    /// Wraps `key` under the cached output of this device's passkey, or nil.
+    /// `allowCrossPlatformCredentialIds` names credentials the caller knows to
+    /// be security keys, whose output is the same on every device: output
+    /// cached from a cross-platform ceremony with one of them wraps too.
+    public func rewrapKeyFromCache(
+        key: Data,
+        allowCrossPlatformCredentialIds: [String] = []
+    ) throws -> WrappedKey? {
         try KeyWrappingCrypto.validateKey(key)
+        for credentialId in allowCrossPlatformCredentialIds {
+            _ = try ByteCodec.credentialIDDecode(credentialId)
+        }
+        guard let cached = loadCachedResult() else { return nil }
         // Output from a passkey on another device may differ from what that
-        // device gets for the same passkey, so only this device's wraps.
-        guard let cached = loadCachedResult(), cached.authenticatorAttachment == .platform else { return nil }
+        // device gets for the same passkey, so only this device's wraps, or a
+        // security key's, which is the same everywhere, once the caller says
+        // the credential is one.
+        switch cached.authenticatorAttachment {
+        case .platform?:
+            break
+        case .crossPlatform? where allowCrossPlatformCredentialIds.contains(cached.credentialId):
+            break
+        default:
+            return nil
+        }
         return try wrapKeyWithPRFResult(
             keyMaterial: key,
             credentialId: cached.credentialId,
