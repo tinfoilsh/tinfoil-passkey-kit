@@ -195,14 +195,15 @@ public final class PasskeyKeyManager {
         }
     }
 
-    /// Wraps `key` under the cached output of this device's passkey, or nil.
-    /// `allowCrossPlatformCredentialIds` names credentials the caller knows to
-    /// be security keys, whose output is the same on every device: output
-    /// cached from a cross-platform ceremony with one of them wraps too.
+    /// Wraps `key` under the cached output of this device's passkey, with the
+    /// new wrapped key's verifier, or nil. `allowCrossPlatformCredentialIds`
+    /// names credentials the caller knows to be security keys, whose output is
+    /// the same on every device: output cached from a cross-platform ceremony
+    /// with one of them wraps too.
     public func rewrapKeyFromCache(
         key: Data,
         allowCrossPlatformCredentialIds: [String] = []
-    ) throws -> WrappedKey? {
+    ) throws -> RewrappedKey? {
         try KeyWrappingCrypto.validateKey(key)
         for credentialId in allowCrossPlatformCredentialIds {
             _ = try ByteCodec.credentialIDDecode(credentialId)
@@ -220,10 +221,14 @@ public final class PasskeyKeyManager {
         default:
             return nil
         }
-        return try wrapKeyWithPRFResult(
+        let wrappedKey = try wrapKeyWithPRFResult(
             keyMaterial: key,
             credentialId: cached.credentialId,
             prfResult: PRFResult(output: cached.prfOutput)
+        )
+        return RewrappedKey(
+            wrappedKey: wrappedKey,
+            removalVerifierHex: try removalVerifier(of: wrappedKey, prfOutput: cached.prfOutput)
         )
     }
 
@@ -448,11 +453,6 @@ public final class PasskeyKeyManager {
         }
     }
 
-    private func removalVerifier(of wrapped: WrappedKey, prfOutput: Data) throws -> String {
-        try KeyWrappingCrypto.removalVerifierHex(
-            KeyWrappingCrypto.removalSecret(profile: profile, prfOutput: prfOutput, wrapped: wrapped)
-        )
-    }
     /// The first of `wrappedKeys` for `credentialId` that `prfOutput` opens,
     /// in order, with the key it gives back: a host may hold several for one
     /// credential, as one per registry.
@@ -477,6 +477,11 @@ public final class PasskeyKeyManager {
         throw failure ?? PasskeyKeyError.operationFailed(diagnostic: "failed to recover key")
     }
 
+    private func removalVerifier(of wrapped: WrappedKey, prfOutput: Data) throws -> String {
+        try KeyWrappingCrypto.removalVerifierHex(
+            KeyWrappingCrypto.removalSecret(profile: profile, prfOutput: prfOutput, wrapped: wrapped)
+        )
+    }
 
     private func loadCachedResult() -> CachedPRFResult? {
         do {

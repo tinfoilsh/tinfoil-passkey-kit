@@ -21,6 +21,7 @@ import type {
   RecoveredKey,
   RecoverKeyInput,
   RewrapKeyInput,
+  RewrappedKey,
   UnwrapKeyWithPRFResultInput,
   WrapKeyWithPRFResultInput,
   WrappedKey,
@@ -127,6 +128,7 @@ type RecoveredKeyFields = Assert<
     "credentialId" | "key" | "wrappedKey" | "authenticatorAttachment" | "removalVerifierHex"
   >
 >;
+type RewrappedKeyFields = Assert<Equal<keyof RewrappedKey, "wrappedKey" | "removalVerifierHex">>;
 type WrappedKeyRecordFields = Assert<
   Equal<
     keyof WrappedKeyRecord,

@@ -88,7 +88,8 @@ defaults to 60 seconds.
   A caller that knows a credential is a security key, whose output is the same
   on every device, can name it in `allowCrossPlatformCredentialIds`; output
   cached from a `cross-platform` ceremony with it then wraps too. Output cached
-  without its attachment never wraps.
+  without its attachment never wraps. It returns the new wrapped key with its
+  `removalVerifierHex`.
 - `evaluateCredential` runs an assertion ceremony against the given credential
   IDs and returns the matched ID with raw PRF output, for migrations and
   interoperability. Like the other ceremonies, it caches the result when

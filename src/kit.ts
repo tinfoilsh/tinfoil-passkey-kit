@@ -556,7 +556,7 @@ export function createPasskeyKeyManager(
         (cached.authenticatorAttachment === "cross-platform" &&
           securityKeys.includes(cached.credentialId));
       if (!wraps) return null;
-      return wrapKeyWithPRFResult(
+      const wrappedKey = await wrapKeyWithPRFResult(
         {
           keyMaterial: input.key,
           credentialId: cached.credentialId,
@@ -564,6 +564,7 @@ export function createPasskeyKeyManager(
         },
         "rewrapKeyFromCache",
       );
+      return { wrappedKey, removalVerifierHex: await removalVerifierOf(wrappedKey, cached.prfOutput) };
     },
 
     clearLocalState() {

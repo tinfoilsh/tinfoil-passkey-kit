@@ -153,6 +153,18 @@ public struct RecoveredKey: Equatable, Sendable {
     }
 }
 
+public struct RewrappedKey: Equatable, Sendable {
+    public let wrappedKey: WrappedKey
+    /// `removalVerifierHex` of the new wrapped key's removal secret, for the
+    /// server that stores it.
+    public let removalVerifierHex: String
+
+    public init(wrappedKey: WrappedKey, removalVerifierHex: String) {
+        self.wrappedKey = wrappedKey
+        self.removalVerifierHex = removalVerifierHex
+    }
+}
+
 public enum PasskeyInteraction: Equatable, Sendable {
     case interactive
     case immediatelyAvailable

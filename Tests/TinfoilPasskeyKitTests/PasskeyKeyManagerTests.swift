@@ -215,7 +215,7 @@ final class PasskeyKeyManagerTests: XCTestCase {
         )
 
         _ = try await manager.createAndWrapKey(user: user, key: key)
-        XCTAssertEqual(try manager.rewrapKeyFromCache(key: key)?.credentialId, "AQ")
+        XCTAssertEqual(try manager.rewrapKeyFromCache(key: key)?.wrappedKey.credentialId, "AQ")
         let evaluated = try await manager.evaluateCredential(credentialIds: ["Ag"])
 
         XCTAssertEqual(evaluated.authenticatorAttachment, .crossPlatform)
@@ -226,8 +226,10 @@ final class PasskeyKeyManagerTests: XCTestCase {
         // Unless the caller says the credential is a security key.
         XCTAssertNil(try manager.rewrapKeyFromCache(key: key, allowCrossPlatformCredentialIds: ["AQ"]))
         let rewrapped = try XCTUnwrap(try manager.rewrapKeyFromCache(key: key, allowCrossPlatformCredentialIds: ["AQ", "Ag"]))
-        XCTAssertEqual(rewrapped.credentialId, "Ag")
-        XCTAssertEqual(try manager.recoverKeyFromCache(wrappedKeys: [rewrapped])?.key, key)
+        XCTAssertEqual(rewrapped.wrappedKey.credentialId, "Ag")
+        let reopened = try XCTUnwrap(try manager.recoverKeyFromCache(wrappedKeys: [rewrapped.wrappedKey]))
+        XCTAssertEqual(reopened.key, key)
+        XCTAssertEqual(reopened.removalVerifierHex, rewrapped.removalVerifierHex)
         XCTAssertThrowsError(try manager.rewrapKeyFromCache(key: key, allowCrossPlatformCredentialIds: ["Ag=="])) { error in
             guard case PasskeyKeyError.invalidInput = error else {
                 return XCTFail("Unexpected error: \(error)")
@@ -238,9 +240,9 @@ final class PasskeyKeyManagerTests: XCTestCase {
         XCTAssertEqual(cached, RecoveredKey(
             credentialId: "Ag",
             key: key,
+            wrappedKey: roaming,
             authenticatorAttachment: .crossPlatform,
             removalVerifierHex: try removalVerifierHex(removalSecret: deriveRemovalSecret(
-            wrappedKey: roaming,
                 profile: profile,
                 prfOutput: Data(repeating: 4, count: 32),
                 wrapped: roaming
@@ -248,8 +250,6 @@ final class PasskeyKeyManagerTests: XCTestCase {
         ))
     }
 
-    func testAResultCachedWithoutItsAttachmentIsNeverRewrapped() async throws {
-        let storage = MemoryPasskeyKeyStorage()
     /// A host may hold several wrapped keys for one credential: recovery
     /// opens each in turn and reports the one that opened, with its verifier.
     func testRecoveryReportsWhichWrappedKeyForTheCredentialOpened() async throws {
@@ -278,6 +278,8 @@ final class PasskeyKeyManagerTests: XCTestCase {
         XCTAssertEqual(try manager.recoverKeyFromCache(wrappedKeys: [other, stale, current]), opened)
     }
 
+    func testAResultCachedWithoutItsAttachmentIsNeverRewrapped() async throws {
+        let storage = MemoryPasskeyKeyStorage()
         let manager = try makeManager(driver: TestCeremonyDriver(), storage: storage)
         try storage.saveCachedPRFResult(CachedPRFResult(
             profile: profile,
@@ -598,9 +600,9 @@ final class PasskeyKeyManagerTests: XCTestCase {
             RecoveredKey(
                 credentialId: "AQID",
                 key: key,
+                wrappedKey: valid,
                 authenticatorAttachment: .platform,
                 removalVerifierHex: try removalVerifierHex(removalSecret: deriveRemovalSecret(
-                wrappedKey: valid,
                     profile: profile,
                     prfOutput: Data(repeating: 3, count: 32),
                     wrapped: valid

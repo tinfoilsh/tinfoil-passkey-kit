@@ -104,6 +104,12 @@ export interface RecoveredKey {
   removalVerifierHex: string;
 }
 
+export interface RewrappedKey {
+  wrappedKey: WrappedKey;
+  /** `removalVerifierHex` of the new wrapped key's removal secret, for the server that stores it. */
+  removalVerifierHex: string;
+}
+
 export interface RewrapKeyInput {
   key: Uint8Array;
   /**
@@ -132,7 +138,7 @@ export interface PasskeyKeyManager {
   wrapKeyWithPRFResult(input: WrapKeyWithPRFResultInput): Promise<WrappedKey>;
   unwrapKeyWithPRFResult(input: UnwrapKeyWithPRFResultInput): Promise<Uint8Array>;
   recoverKeyFromCache(input: RecoverKeyInput): Promise<RecoveredKey | null>;
-  rewrapKeyFromCache(input: RewrapKeyInput): Promise<WrappedKey | null>;
+  rewrapKeyFromCache(input: RewrapKeyInput): Promise<RewrappedKey | null>;
   clearLocalState(): void;
   cancelActiveCeremony(): void;
 }

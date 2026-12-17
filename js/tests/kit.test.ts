@@ -149,7 +149,7 @@ describe("contract flows", () => {
     expect(storage.loadCachedPRFResult()?.authenticatorAttachment).toBe("platform");
     await expect(
       manager.rewrapKeyFromCache({ key: new Uint8Array(32) }),
-    ).resolves.toMatchObject({ credentialId: created.credentialId });
+    ).resolves.toMatchObject({ wrappedKey: { credentialId: created.credentialId } });
 
     await manager.recoverKey({ wrappedKeys: [created.wrappedKey] });
 
@@ -172,10 +172,10 @@ describe("contract flows", () => {
       key,
       allowCrossPlatformCredentialIds: ["BAUG", created.credentialId],
     });
-    expect(rewrapped?.credentialId).toBe(created.credentialId);
+    expect(rewrapped?.wrappedKey.credentialId).toBe(created.credentialId);
     await expect(
-      manager.recoverKeyFromCache({ wrappedKeys: [rewrapped!] }),
-    ).resolves.toMatchObject({ key });
+      manager.recoverKeyFromCache({ wrappedKeys: [rewrapped!.wrappedKey] }),
+    ).resolves.toMatchObject({ key, removalVerifierHex: rewrapped!.removalVerifierHex });
     for (const malformed of ["AQID=", "A".repeat(1366)]) {
       await expect(
         manager.rewrapKeyFromCache({ key, allowCrossPlatformCredentialIds: [malformed] }),
@@ -300,7 +300,7 @@ describe("contract flows", () => {
     const rewrapped = await manager.rewrapKeyFromCache({
       key: new Uint8Array(32),
     });
-    expect(rewrapped?.credentialId).toBe("Ag");
+    expect(rewrapped?.wrappedKey.credentialId).toBe("Ag");
   });
 
   it("rejects the latest cached credential from another profile", async () => {
@@ -333,7 +333,7 @@ describe("contract flows", () => {
     ).resolves.toBeNull();
     await expect(
       secondManager.rewrapKeyFromCache({ key: new Uint8Array(32) }),
-    ).resolves.toMatchObject({ credentialId: "Ag" });
+    ).resolves.toMatchObject({ wrappedKey: { credentialId: "Ag" } });
     await expect(
       secondManager.recoverKey({ wrappedKeys: [first.wrappedKey] }),
     ).rejects.toMatchObject({ category: "invalid_input" });
