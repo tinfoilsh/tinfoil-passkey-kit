@@ -45,8 +45,9 @@ public func unwrapKey(
 /// the key-encryption key, and each wrapped key has its own. Send it only
 /// to remove that wrapped key; store `removalVerifierHex` of it instead.
 /// PRF output that does not open `wrapped` is refused with
-/// `PasskeyKeyError.operationFailed`: its secret would claim another
-/// passkey's wrapped key.
+/// `PasskeyKeyError.operationFailed`: a server that takes the first verifier
+/// sent for a wrapped key would otherwise let that output's holder remove a
+/// wrapped key its passkey does not open.
 public func deriveRemovalSecret(
     profile: PasskeyKeyProfile,
     prfOutput: Data,

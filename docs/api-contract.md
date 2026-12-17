@@ -127,8 +127,9 @@ device it syncs to.
   independent of the key-encryption key, and the salt gives each wrapped key
   its own secret, so a secret seen once removes only its own wrapped key. It
   first opens the wrapped key with the PRF output, and refuses output that does
-  not open it with `operation_failed`, since that output's secret would claim
-  another passkey's wrapped key.
+  not open it with `operation_failed`. A server that takes the first verifier
+  sent for a wrapped key would otherwise let that output's holder remove a
+  wrapped key its passkey does not open.
 - `removalSecretHex(removalSecret)` returns the secret as the lowercase hex a
   server takes.
 - `removalVerifierHex(removalSecret)` returns the lowercase hex SHA-256 of the
