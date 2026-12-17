@@ -12,6 +12,7 @@ class RemovalProofTest {
             val secret = deriveRemovalSecret(vector.wrappedKey.profile, PrfOutput(vector.prfOutput), vector.wrappedKey)
 
             assertContentEquals(vector.removalSecret, secret.toByteArray(), vector.name)
+            assertEquals(vector.removalSecret.toHexString(), removalSecretHex(secret), vector.name)
             assertEquals(vector.removalVerifierHex, removalVerifierHex(secret), vector.name)
         }
     }
@@ -42,5 +43,6 @@ class RemovalProofTest {
         assertFalse(listOf(secret).toString().contains(vector.removalSecret.toHexString()))
         secret.erase()
         assertInvalid { removalVerifierHex(secret) }
+        assertInvalid { removalSecretHex(secret) }
     }
 }

@@ -55,6 +55,13 @@ public func deriveRemovalSecret(
     try KeyWrappingCrypto.checkedRemovalSecret(profile: profile, prfOutput: prfOutput, wrapped: wrapped)
 }
 
+/// A removal secret as the lowercase hex a server takes to remove its
+/// wrapped key. The hex is the secret itself: send it only for that removal.
+public func removalSecretHex(removalSecret: Data) throws -> String {
+    try KeyWrappingCrypto.validateRemovalSecret(removalSecret)
+    return ByteCodec.hexEncode(removalSecret)
+}
+
 /// The lowercase hex SHA-256 of a removal secret, which a server stores
 /// with the wrapped key to check the secret against when it is removed.
 /// It is not secret.
@@ -208,10 +215,14 @@ enum KeyWrappingCrypto {
         return secret.withUnsafeBytes { Data($0) }
     }
 
-    static func removalVerifierHex(_ removalSecret: Data) throws -> String {
+    static func validateRemovalSecret(_ removalSecret: Data) throws {
         guard removalSecret.count == removalSecretByteCount else {
             throw PasskeyKeyError.invalidInput(diagnostic: "removal secret must be exactly 32 bytes")
         }
+    }
+
+    static func removalVerifierHex(_ removalSecret: Data) throws -> String {
+        try validateRemovalSecret(removalSecret)
         return ByteCodec.hexEncode(Data(SHA256.hash(data: removalSecret)))
     }
 

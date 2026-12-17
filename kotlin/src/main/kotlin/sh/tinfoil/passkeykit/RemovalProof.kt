@@ -56,3 +56,19 @@ public fun removalVerifierHex(removalSecret: RemovalSecret): String {
         bytes.fill(0)
     }
 }
+
+/**
+ * [removalSecret] as the lowercase hex a server takes to remove its wrapped
+ * key. The hex is the secret itself: send it only for that removal.
+ *
+ * @throws PasskeyKeyException [PasskeyKeyErrorCategory.INVALID_INPUT] if the
+ * secret was erased.
+ */
+public fun removalSecretHex(removalSecret: RemovalSecret): String {
+    val bytes = removalSecret.secret.copy()
+    try {
+        return ByteCodec.hexEncode(bytes)
+    } finally {
+        bytes.fill(0)
+    }
+}

@@ -129,6 +129,8 @@ device it syncs to.
   first opens the wrapped key with the PRF output, and refuses output that does
   not open it with `operation_failed`, since that output's secret would claim
   another passkey's wrapped key.
+- `removalSecretHex(removalSecret)` returns the secret as the lowercase hex a
+  server takes.
 - `removalVerifierHex(removalSecret)` returns the lowercase hex SHA-256 of the
   secret. The server stores it with the wrapped key and deletes the wrapped key
   only for a secret whose SHA-256 matches.

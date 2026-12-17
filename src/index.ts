@@ -3,6 +3,7 @@ export type { PasskeyKeyErrorCategory } from "./errors.js";
 export { createPasskeyKeyManager } from "./kit.js";
 export {
   deriveRemovalSecret,
+  removalSecretHex,
   removalVerifierHex,
   unwrapKey,
   wrapKey,

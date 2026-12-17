@@ -5,6 +5,7 @@ import {
   copyAndValidateProfile,
   deriveRemovalSecret,
   deriveWrappingKey,
+  removalSecretHex,
   removalVerifierHex,
   unwrapKey,
   validateCredentialId,
@@ -192,7 +193,7 @@ describe("removal secret", () => {
         wrapped,
       );
 
-      expect(bytesToHex(secret)).toBe(vector.removalSecretHex);
+      expect(removalSecretHex(secret)).toBe(vector.removalSecretHex);
       expect(await removalVerifierHex(secret)).toBe(vector.removalVerifierHex);
     }
   });
@@ -214,5 +215,11 @@ describe("removal secret", () => {
         deriveRemovalSecret(wrapped.profile, hexToBytes(fixtures.negative.nonOpeningPrfOutputHex), wrapped),
       ).rejects.toMatchObject({ category: "operation_failed", operation: "deriveRemovalSecret" });
     }
+  });
+
+  it("encodes only a removal secret of the right length", () => {
+    expect(() => removalSecretHex(new Uint8Array(31))).toThrow(
+      expect.objectContaining({ category: "invalid_input" }),
+    );
   });
 });

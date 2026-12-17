@@ -115,7 +115,7 @@ final class KeyWrappingCryptoTests: XCTestCase {
                 wrapped: wrapped
             )
 
-            XCTAssertEqual(ByteCodec.hexEncode(secret), vector.removalSecretHex, name)
+            XCTAssertEqual(try removalSecretHex(removalSecret: secret), vector.removalSecretHex, name)
             XCTAssertEqual(try removalVerifierHex(removalSecret: secret), vector.removalVerifierHex, name)
         }
     }
@@ -141,6 +141,14 @@ final class KeyWrappingCryptoTests: XCTestCase {
                 guard case PasskeyKeyError.operationFailed = error else {
                     return XCTFail("Unexpected error: \(error)")
                 }
+            }
+        }
+    }
+
+    func testRemovalSecretHexRefusesASecretOfTheWrongLength() {
+        XCTAssertThrowsError(try removalSecretHex(removalSecret: Data(count: 31))) { error in
+            guard case PasskeyKeyError.invalidInput = error else {
+                return XCTFail("Unexpected error: \(error)")
             }
         }
     }

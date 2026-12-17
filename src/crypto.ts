@@ -270,14 +270,27 @@ function validatePrfOutput(prfOutput: Uint8Array): void {
 }
 
 /**
+ * A removal secret as the lowercase hex a server takes to remove its
+ * wrapped key. The hex is the secret itself: send it only for that removal.
+ */
+export function removalSecretHex(removalSecret: Uint8Array): string {
+  validateRemovalSecret(removalSecret);
+  return bytesToHex(removalSecret);
+}
+
+function validateRemovalSecret(removalSecret: Uint8Array): void {
+  if (!(removalSecret instanceof Uint8Array) || removalSecret.length !== REMOVAL_SECRET_BYTES) {
+    throw invalidInput(`removal secret must be exactly ${REMOVAL_SECRET_BYTES} bytes`);
+  }
+}
+
+/**
  * The lowercase hex SHA-256 of a removal secret, which a server stores
  * with the wrapped key to check the secret against when it is removed.
  * It is not secret.
  */
 export async function removalVerifierHex(removalSecret: Uint8Array): Promise<string> {
-  if (!(removalSecret instanceof Uint8Array) || removalSecret.length !== REMOVAL_SECRET_BYTES) {
-    throw invalidInput(`removal secret must be exactly ${REMOVAL_SECRET_BYTES} bytes`);
-  }
+  validateRemovalSecret(removalSecret);
   try {
     return bytesToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", removalSecret.slice())));
   } catch (cause) {
