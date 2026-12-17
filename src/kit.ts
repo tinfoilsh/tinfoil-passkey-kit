@@ -95,7 +95,7 @@ function copyExcludedCredentialIds(credentialIds: string[] | undefined): string[
     throw invalidInput("excludeCredentialIds must be an array", "createAndWrapKey");
   }
   const copied = [...credentialIds];
-  for (const credentialId of copied) validateCredentialId(credentialId);
+  for (const credentialId of copied) validateCredentialId(credentialId, "createAndWrapKey");
   return copied;
 }
 

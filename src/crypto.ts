@@ -65,30 +65,34 @@ export function profilesEqual(
   );
 }
 
-export function decodeCanonicalBase64Url(value: unknown, field: string): Uint8Array {
+export function decodeCanonicalBase64Url(
+  value: unknown,
+  field: string,
+  operation?: string,
+): Uint8Array {
   if (
     typeof value !== "string" ||
     value.length === 0 ||
     !/^[A-Za-z0-9_-]+$/.test(value) ||
     value.length % 4 === 1
   ) {
-    throw invalidInput(`${field} must be unpadded base64url`);
+    throw invalidInput(`${field} must be unpadded base64url`, operation);
   }
   try {
     const bytes = base64UrlToBytes(value);
     if (bytes.length === 0 || bytesToBase64Url(bytes) !== value) {
-      throw invalidInput(`${field} must use canonical unpadded base64url`);
+      throw invalidInput(`${field} must use canonical unpadded base64url`, operation);
     }
     return bytes;
   } catch (cause) {
     if (cause instanceof PasskeyKeyError) throw cause;
-    throw invalidInput(`${field} must be unpadded base64url`);
+    throw invalidInput(`${field} must be unpadded base64url`, operation);
   }
 }
 
-export function validateCredentialId(credentialId: string): void {
-  if (decodeCanonicalBase64Url(credentialId, "credentialId").length > MAX_CREDENTIAL_ID_BYTES) {
-    throw invalidInput(`credentialId must be at most ${MAX_CREDENTIAL_ID_BYTES} bytes`);
+export function validateCredentialId(credentialId: string, operation?: string): void {
+  if (decodeCanonicalBase64Url(credentialId, "credentialId", operation).length > MAX_CREDENTIAL_ID_BYTES) {
+    throw invalidInput(`credentialId must be at most ${MAX_CREDENTIAL_ID_BYTES} bytes`, operation);
   }
 }
 

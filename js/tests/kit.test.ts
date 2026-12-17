@@ -496,7 +496,7 @@ describe("enrollment attachment", () => {
     for (const malformed of ["A+", "A".repeat(1366)]) {
       await expect(
         manager.createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID", malformed] }),
-      ).rejects.toMatchObject({ category: "invalid_input" });
+      ).rejects.toMatchObject({ category: "invalid_input", operation: "createAndWrapKey" });
     }
 
     expect(excluded).toEqual([["AQID", "BAUG"]]);
