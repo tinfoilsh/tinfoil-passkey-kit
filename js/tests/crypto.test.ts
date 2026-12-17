@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fixtures from "../../Fixtures/interop.json" with { type: "json" };
-import { hexToBytes } from "../../src/codec.js";
+import { bytesToHex, hexToBytes } from "../../src/codec.js";
 import {
   copyAndValidateProfile,
+  deriveRemovalSecret,
   deriveWrappingKey,
+  removalVerifierHex,
   unwrapKey,
   validateCredentialId,
   validateKey,
@@ -177,5 +179,35 @@ describe("key wrapping interoperability", () => {
     await expect(deriveWrappingKey(new Uint8Array(31), profile)).rejects.toMatchObject({
       category: "invalid_input",
     });
+  });
+});
+
+describe("removal secret", () => {
+  it("derives every vector's removal secret and verifier", async () => {
+    for (const vector of Object.values(fixtures.vectors)) {
+      const wrapped = wrappedFromFixture(vector);
+      const secret = await deriveRemovalSecret(
+        wrapped.profile,
+        hexToBytes(vector.prfOutputHex),
+        wrapped,
+      );
+
+      expect(bytesToHex(secret)).toBe(vector.removalSecretHex);
+      expect(await removalVerifierHex(secret)).toBe(vector.removalVerifierHex);
+    }
+  });
+
+  it("refuses PRF output of the wrong length and a wrapped key of another profile", async () => {
+    const wrapped = wrappedFromFixture(javascriptVector);
+    await expect(
+      deriveRemovalSecret(profile, new Uint8Array(31), wrapped),
+    ).rejects.toMatchObject({ category: "invalid_input" });
+    await expect(
+      deriveRemovalSecret(
+        profileFromFixture(fixtures.negative.profileMismatch),
+        hexToBytes(javascriptVector.prfOutputHex),
+        wrapped,
+      ),
+    ).rejects.toMatchObject({ category: "invalid_input" });
   });
 });

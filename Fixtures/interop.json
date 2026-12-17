@@ -14,6 +14,8 @@
       },
       "prfOutputHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
       "keyHex": "fffefdfcfbfaf9f8f7f6f5f4f3f2f1f0efeeedecebeae9e8e7e6e5e4e3e2e1e0",
+      "removalSecretHex": "38e3246739e9a4c7ad5f32d980194a4bb2fcb2cdf5efd199041fee0972352828",
+      "removalVerifierHex": "54923e14e2f848cec9617e837ce88b22ea76d428613adaf80f8c0dd81406265c",
       "canonicalRecord": "{\"version\":1,\"profile\":{\"version\":1,\"relyingPartyId\":\"example.com\",\"prfSalt\":\"dGluZm9pbC1jaGF0LWtleS1lbmNyeXB0aW9u\",\"hkdfInfo\":\"dGluZm9pbC1jaGF0LWtlay12MQ\"},\"credentialId\":\"AQID\",\"kekIvHex\":\"0102030405060708090a0b0c\",\"wrappedKeyHex\":\"53c8f700925c9f94a7cf679d8a892c82f7c443769103a322e477a38d9118f0a014a659136ee1b9f6ed4921877f17aca7\"}"
     },
     "swiftWrapped": {
@@ -30,6 +32,8 @@
       },
       "prfOutputHex": "0303030303030303030303030303030303030303030303030303030303030303",
       "keyHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "removalSecretHex": "21eba105e97996364db4e5044452db2e9a88156b8f1e5167a4fc9e9810c6fd2d",
+      "removalVerifierHex": "aa1fc5cf4557cd04290354f808fac21805bf09a351302b5ae4bad5a207275e4d",
       "canonicalRecord": "{\"version\":1,\"profile\":{\"version\":1,\"relyingPartyId\":\"example.com\",\"prfSalt\":\"dGVzdC1wcmY\",\"hkdfInfo\":\"dGVzdC1rZWs\"},\"credentialId\":\"AQID\",\"kekIvHex\":\"000102030405060708090a0b\",\"wrappedKeyHex\":\"a5dd0ee7cbbc212ee1b0ed30d56b7448509eb265f2fb0f92f720b330d7da970291b62781a5fdaeb7fc1a23a3d12a3ceb\"}"
     }
   },

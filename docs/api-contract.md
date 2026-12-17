@@ -6,10 +6,10 @@ in Swift. Exact signatures are in [`src`](../src) and
 [`Sources/TinfoilPasskeyKit`](../Sources/TinfoilPasskeyKit).
 
 Kotlin ([`kotlin`](../kotlin)) exposes the profile, `WrappedKey`, the
-standalone `wrapKey` and `unwrapKey`, the record codec, and errors, with no
-manager, ceremony, capability, or storage. Non-secret bytes are `ByteArray`.
-PRF output and keys are `PrfOutput` and `KeyMaterial`, which copy their 32
-bytes, never print them, and can be erased; an erased one is refused and
+standalone `wrapKey` and `unwrapKey`, the removal proof, the record codec, and
+errors, with no manager, ceremony, capability, or storage. Non-secret bytes are `ByteArray`.
+PRF output, keys, and removal secrets are `PrfOutput`, `KeyMaterial`, and
+`RemovalSecret`, which copy their 32 bytes, never print them, and can be erased; an erased one is refused and
 equals only itself. Kotlin values check their inputs when they are constructed:
 an invalid `PasskeyKeyProfile`, `WrappedKey`, `PrfOutput`, or `KeyMaterial`
 cannot exist, so the refusals of malformed input below happen at construction,
@@ -112,6 +112,26 @@ so callers should attempt and handle the result. `enroll` requires a
 PRF-capable platform authenticator unless the JavaScript manager sets
 `enrollmentAttachment: "any"`, which also allows security keys and hybrid
 devices; `recover` does not require platform attachment. See the [support matrix](support-matrix.md) for platform behavior.
+
+## Removal proof
+
+A server that keeps wrapped keys for several devices can delete one only when
+the caller proves it has that wrapped key's passkey, so no device removes a
+wrapped key another device relies on.
+
+- `deriveRemovalSecret(profile, prfOutput, wrappedKey)` returns 32 secret
+  bytes: HKDF-SHA-256 of the PRF output, with the wrapped key's IV as salt and
+  the info `tinfoil-passkey-kit-removal-v1`. The distinct info keeps it
+  independent of the key-encryption key, and the salt gives each wrapped key
+  its own secret, so a secret seen once removes only its own wrapped key.
+- `removalVerifierHex(removalSecret)` returns the lowercase hex SHA-256 of the
+  secret. The server stores it with the wrapped key and deletes the wrapped key
+  only for a secret whose SHA-256 matches.
+
+The verifier is not secret. The removal secret is: send it only to remove its
+wrapped key. A wrapped key of another profile or PRF output that is not 32
+bytes is `invalid_input`. JavaScript returns a `Uint8Array` and Swift `Data`;
+Kotlin returns a `RemovalSecret`.
 
 ## Errors and lifecycle
 

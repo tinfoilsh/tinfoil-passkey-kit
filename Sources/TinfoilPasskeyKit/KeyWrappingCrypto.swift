@@ -38,11 +38,34 @@ public func unwrapKey(
     )
 }
 
+/// Derives the secret that proves its holder has the passkey `wrapped` was
+/// wrapped under, for a server that deletes a wrapped key only on that
+/// proof. It is HKDF-SHA-256 of the raw WebAuthn PRF output, salted with
+/// the wrapped key's IV, under an info of its own: it reveals nothing about
+/// the key-encryption key, and each wrapped key has its own. Send it only
+/// to remove that wrapped key; store `removalVerifierHex` of it instead.
+public func deriveRemovalSecret(
+    profile: PasskeyKeyProfile,
+    prfOutput: Data,
+    wrapped: WrappedKey
+) throws -> Data {
+    try KeyWrappingCrypto.removalSecret(profile: profile, prfOutput: prfOutput, wrapped: wrapped)
+}
+
+/// The lowercase hex SHA-256 of a removal secret, which a server stores
+/// with the wrapped key to check the secret against when it is removed.
+/// It is not secret.
+public func removalVerifierHex(removalSecret: Data) throws -> String {
+    try KeyWrappingCrypto.removalVerifierHex(removalSecret)
+}
+
 enum KeyWrappingCrypto {
     static let keyByteCount = 32
     static let prfOutputByteCount = 32
     static let ivByteCount = 12
     static let tagByteCount = 16
+    static let removalSecretByteCount = 32
+    static let removalSecretInfo = Data("tinfoil-passkey-kit-removal-v1".utf8)
 
     static func validateKey(_ key: Data) throws {
         guard key.count == keyByteCount else {
@@ -150,6 +173,29 @@ enum KeyWrappingCrypto {
                 underlying: error
             )
         }
+    }
+
+    static func removalSecret(
+        profile: PasskeyKeyProfile,
+        prfOutput: Data,
+        wrapped: WrappedKey
+    ) throws -> Data {
+        try validatePRFOutput(prfOutput)
+        try validateWrappedKey(wrapped, profile: profile)
+        let secret = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: SymmetricKey(data: prfOutput),
+            salt: try ByteCodec.hexDecode(wrapped.kekIvHex),
+            info: removalSecretInfo,
+            outputByteCount: removalSecretByteCount
+        )
+        return secret.withUnsafeBytes { Data($0) }
+    }
+
+    static func removalVerifierHex(_ removalSecret: Data) throws -> String {
+        guard removalSecret.count == removalSecretByteCount else {
+            throw PasskeyKeyError.invalidInput(diagnostic: "removal secret must be exactly 32 bytes")
+        }
+        return ByteCodec.hexEncode(Data(SHA256.hash(data: removalSecret)))
     }
 
     private static func deriveWrappingKey(

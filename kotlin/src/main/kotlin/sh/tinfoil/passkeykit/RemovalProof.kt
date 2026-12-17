@@ -1,0 +1,55 @@
+package sh.tinfoil.passkeykit
+
+import org.bouncycastle.crypto.digests.SHA256Digest
+import org.bouncycastle.crypto.generators.HKDFBytesGenerator
+import org.bouncycastle.crypto.params.HKDFParameters
+import java.security.MessageDigest
+
+private val REMOVAL_SECRET_INFO = "tinfoil-passkey-kit-removal-v1".encodeToByteArray()
+
+/**
+ * Derives the secret that proves its holder has the passkey [wrapped] was
+ * wrapped under, for a server that deletes a wrapped key only on that proof.
+ * It is HKDF-SHA-256 of the raw WebAuthn PRF output, salted with the wrapped
+ * key's IV, under an info of its own: it reveals nothing about the
+ * key-encryption key, and each wrapped key has its own. Send it only to remove
+ * that wrapped key; store [removalVerifierHex] of it instead.
+ *
+ * @throws PasskeyKeyException [PasskeyKeyErrorCategory.INVALID_INPUT] if
+ * [wrapped] was made with another profile or the PRF output was erased.
+ */
+public fun deriveRemovalSecret(
+    profile: PasskeyKeyProfile,
+    prfOutput: PrfOutput,
+    wrapped: WrappedKey,
+): RemovalSecret {
+    if (wrapped.profile != profile) throw invalidInput("wrapped key profile mismatch")
+    val inputKey = prfOutput.secret.copy()
+    val derived = ByteArray(SECRET_BYTES)
+    try {
+        val hkdf = HKDFBytesGenerator(SHA256Digest())
+        hkdf.init(HKDFParameters(inputKey, ByteCodec.hexDecode(wrapped.kekIvHex), REMOVAL_SECRET_INFO))
+        hkdf.generateBytes(derived, 0, derived.size)
+        return RemovalSecret(derived)
+    } finally {
+        inputKey.fill(0)
+        derived.fill(0)
+    }
+}
+
+/**
+ * The lowercase hex SHA-256 of [removalSecret], which a server stores with the
+ * wrapped key to check the secret against when it is removed. It is not
+ * secret.
+ *
+ * @throws PasskeyKeyException [PasskeyKeyErrorCategory.INVALID_INPUT] if the
+ * secret was erased.
+ */
+public fun removalVerifierHex(removalSecret: RemovalSecret): String {
+    val bytes = removalSecret.secret.copy()
+    try {
+        return ByteCodec.hexEncode(MessageDigest.getInstance("SHA-256").digest(bytes))
+    } finally {
+        bytes.fill(0)
+    }
+}

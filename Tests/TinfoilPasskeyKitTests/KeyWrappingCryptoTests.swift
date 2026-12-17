@@ -106,6 +106,37 @@ final class KeyWrappingCryptoTests: XCTestCase {
         XCTAssertNotEqual(first.kekIvHex, second.kekIvHex)
     }
 
+    func testDerivesEveryVectorsRemovalSecretAndVerifier() throws {
+        for (name, vector) in try InteropFixtures.load().vectors {
+            let wrapped = try vector.wrappedKey.value()
+            let secret = try deriveRemovalSecret(
+                profile: wrapped.profile,
+                prfOutput: ByteCodec.hexDecode(vector.prfOutputHex),
+                wrapped: wrapped
+            )
+
+            XCTAssertEqual(ByteCodec.hexEncode(secret), vector.removalSecretHex, name)
+            XCTAssertEqual(try removalVerifierHex(removalSecret: secret), vector.removalVerifierHex, name)
+        }
+    }
+
+    func testRemovalSecretRefusesShortPRFOutputAndAnotherProfile() throws {
+        let fixtures = try InteropFixtures.load()
+        let vector = try fixtureVector(named: "javascriptWrapped")
+        let wrapped = try vector.wrappedKey.value()
+        let prfOutput = try ByteCodec.hexDecode(vector.prfOutputHex)
+        for (profile, output) in [
+            (wrapped.profile, Data(count: 31)),
+            (try fixtures.negative.profileMismatch.value(), prfOutput),
+        ] {
+            XCTAssertThrowsError(try deriveRemovalSecret(profile: profile, prfOutput: output, wrapped: wrapped)) { error in
+                guard case PasskeyKeyError.invalidInput = error else {
+                    return XCTFail("Unexpected error: \(error)")
+                }
+            }
+        }
+    }
+
     private func fixtureVector(named name: String) throws -> InteropFixtures.Vector {
         let fixtures = try InteropFixtures.load()
         return try XCTUnwrap(fixtures.vectors[name])

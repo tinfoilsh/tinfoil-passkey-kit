@@ -11,6 +11,8 @@ const KEY_BYTES = 32;
 const PRF_OUTPUT_BYTES = 32;
 const AES_GCM_IV_BYTES = 12;
 const AES_GCM_TAG_BYTES = 16;
+const REMOVAL_SECRET_BYTES = 32;
+const REMOVAL_SECRET_INFO = new TextEncoder().encode("tinfoil-passkey-kit-removal-v1");
 export const PROFILE_KEYS = [
   "version",
   "relyingPartyId",
@@ -207,5 +209,59 @@ export async function unwrapKey(
   } catch (cause) {
     if (cause instanceof PasskeyKeyError) throw cause;
     throw operationFailed("failed to recover key", cause, operation);
+  }
+}
+
+/**
+ * Derives the secret that proves its holder has the passkey `wrapped` was
+ * wrapped under, for a server that deletes a wrapped key only on that
+ * proof. It is HKDF-SHA-256 of the raw WebAuthn PRF output, salted with
+ * the wrapped key's IV, under an info of its own: it reveals nothing about
+ * the key-encryption key, and each wrapped key has its own. Send it only
+ * to remove that wrapped key; store `removalVerifierHex` of it instead.
+ */
+export async function deriveRemovalSecret(
+  profile: PasskeyKeyProfile,
+  prfOutput: Uint8Array,
+  wrapped: WrappedKey,
+): Promise<Uint8Array> {
+  const validatedProfile = copyAndValidateProfile(profile);
+  validateWrappedKey(wrapped, validatedProfile);
+  if (!(prfOutput instanceof Uint8Array) || prfOutput.length !== PRF_OUTPUT_BYTES) {
+    throw invalidInput(`PRF output must be exactly ${PRF_OUTPUT_BYTES} bytes`);
+  }
+  try {
+    const ikm = await crypto.subtle.importKey("raw", prfOutput.slice(), "HKDF", false, [
+      "deriveBits",
+    ]);
+    const secret = await crypto.subtle.deriveBits(
+      {
+        name: "HKDF",
+        hash: "SHA-256",
+        salt: hexToBytes(wrapped.kekIvHex) as BufferSource,
+        info: REMOVAL_SECRET_INFO as BufferSource,
+      },
+      ikm,
+      REMOVAL_SECRET_BYTES * 8,
+    );
+    return new Uint8Array(secret);
+  } catch (cause) {
+    throw operationFailed("failed to derive removal secret", cause);
+  }
+}
+
+/**
+ * The lowercase hex SHA-256 of a removal secret, which a server stores
+ * with the wrapped key to check the secret against when it is removed.
+ * It is not secret.
+ */
+export async function removalVerifierHex(removalSecret: Uint8Array): Promise<string> {
+  if (!(removalSecret instanceof Uint8Array) || removalSecret.length !== REMOVAL_SECRET_BYTES) {
+    throw invalidInput(`removal secret must be exactly ${REMOVAL_SECRET_BYTES} bytes`);
+  }
+  try {
+    return bytesToHex(new Uint8Array(await crypto.subtle.digest("SHA-256", removalSecret.slice())));
+  } catch (cause) {
+    throw operationFailed("failed to derive removal verifier", cause);
   }
 }
