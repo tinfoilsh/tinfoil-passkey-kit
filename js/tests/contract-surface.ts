@@ -105,7 +105,11 @@ type AttachmentValues = Assert<
 type CreatedWrappedKeyFields = Assert<
   Equal<
     keyof CreatedWrappedKey,
-    "credentialId" | "wrappedKey" | "authenticatorAttachment"
+    | "credentialId"
+    | "wrappedKey"
+    | "authenticatorAttachment"
+    | "removalVerifierHex"
+    | "aaguid"
   >
 >;
 type EvaluatedCredentialFields = Assert<
@@ -115,7 +119,10 @@ type EvaluatedCredentialFields = Assert<
   >
 >;
 type RecoveredKeyFields = Assert<
-  Equal<keyof RecoveredKey, "credentialId" | "key" | "authenticatorAttachment">
+  Equal<
+    keyof RecoveredKey,
+    "credentialId" | "key" | "authenticatorAttachment" | "removalVerifierHex"
+  >
 >;
 type WrappedKeyRecordFields = Assert<
   Equal<

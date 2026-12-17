@@ -101,24 +101,29 @@ public struct PasskeyUser: Codable, Equatable, Sendable {
     }
 }
 
-public enum PasskeyAttachment: Equatable, Sendable {
+public enum PasskeyAttachment: String, Codable, Equatable, Sendable {
     case platform
-    case crossPlatform
+    case crossPlatform = "cross-platform"
 }
 
 public struct CreatedWrappedKey: Equatable, Sendable {
     public let credentialId: String
     public let wrappedKey: WrappedKey
     public let authenticatorAttachment: PasskeyAttachment?
+    /// `removalVerifierHex` of the wrapped key's removal secret, for the
+    /// server that stores the wrapped key.
+    public let removalVerifierHex: String
 
     public init(
         credentialId: String,
         wrappedKey: WrappedKey,
-        authenticatorAttachment: PasskeyAttachment? = nil
+        authenticatorAttachment: PasskeyAttachment? = nil,
+        removalVerifierHex: String
     ) {
         self.credentialId = credentialId
         self.wrappedKey = wrappedKey
         self.authenticatorAttachment = authenticatorAttachment
+        self.removalVerifierHex = removalVerifierHex
     }
 }
 
@@ -126,15 +131,20 @@ public struct RecoveredKey: Equatable, Sendable {
     public let credentialId: String
     public let key: Data
     public let authenticatorAttachment: PasskeyAttachment?
+    /// `removalVerifierHex` of the removal secret of the wrapped key that
+    /// gave the key back.
+    public let removalVerifierHex: String
 
     public init(
         credentialId: String,
         key: Data,
-        authenticatorAttachment: PasskeyAttachment? = nil
+        authenticatorAttachment: PasskeyAttachment? = nil,
+        removalVerifierHex: String
     ) {
         self.credentialId = credentialId
         self.key = key
         self.authenticatorAttachment = authenticatorAttachment
+        self.removalVerifierHex = removalVerifierHex
     }
 }
 

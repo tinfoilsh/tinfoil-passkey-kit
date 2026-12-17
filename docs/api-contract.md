@@ -79,7 +79,10 @@ defaults to 60 seconds.
   matched credential ID and key.
 - `recoverKeyFromCache` and `rewrapKeyFromCache` never start a ceremony and
   return `null` when no usable matching-profile cache exists. Storage failures
-  do not discard a successful ceremony.
+  do not discard a successful ceremony. `rewrapKeyFromCache` also returns
+  `null` unless the cached output came from a `platform` ceremony: a passkey
+  on another device can return different output there than on its own device,
+  and a key wrapped with it may not open on that device.
 - `evaluateCredential` runs an assertion ceremony against the given credential
   IDs and returns the matched ID with raw PRF output, for migrations and
   interoperability. Like the other ceremonies, it caches the result when
@@ -88,7 +91,15 @@ defaults to 60 seconds.
   `authenticatorAttachment`: `platform` for an authenticator built into this
   device, `cross-platform` (`crossPlatform` in Swift) for a security key or a
   phone used across devices, or `null` (`nil`) when the platform does not say.
-  `recoverKeyFromCache` reports `null` because no ceremony ran.
+  `recoverKeyFromCache` reports the attachment recorded with the cached output,
+  or `null` when none was recorded.
+- `createAndWrapKey`, `recoverKey`, and `recoverKeyFromCache` report
+  `removalVerifierHex`, the verifier of the wrapped key's removal secret (see
+  Removal proof), so a host can store it without handling PRF output. The
+  JavaScript `createAndWrapKey` also reports `aaguid`, the authenticator's
+  AAGUID as a lowercase UUID when the registration discloses one and it is not
+  all zeros, otherwise `null`; it names the password manager, unverified, for
+  display only.
 - `wrapKeyWithPRFResult` and `unwrapKeyWithPRFResult` wrap or unwrap with that
   output, and the standalone `wrapKey` and `unwrapKey` functions do the same
   with an explicit profile and no manager. These never start a ceremony, occupy
@@ -185,6 +196,7 @@ interface CachedPRFResult {
   profile: PasskeyKeyProfile;
   credentialId: string;
   prfOutput: Uint8Array;
+  authenticatorAttachment?: PasskeyAttachment | null;
 }
 
 interface PasskeyKeyStorage {
@@ -196,8 +208,9 @@ interface PasskeyKeyStorage {
 }
 ```
 
-Every successful ceremony replaces the cached PRF result, but only a `platform`
-credential becomes the local credential ID.
+Every successful ceremony replaces the cached PRF result, with its attachment,
+but only a `platform` credential becomes the local credential ID. A result a
+host storage returns without an attachment counts as unknown.
 
 No method takes a profile. Each cached result carries a full profile snapshot,
 and the manager rejects it unless the snapshot exactly matches its profile.

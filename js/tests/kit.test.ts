@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bufferSourceToArrayBuffer, bytesToBase64Url } from "../../src/codec.js";
+import { deriveRemovalSecret, removalVerifierHex } from "../../src/crypto.js";
 import { createPasskeyKeyManager } from "../../src/kit.js";
 import {
   createInsecureBrowserLocalStoragePasskeyKeyStorage,
@@ -88,7 +89,82 @@ describe("contract flows", () => {
       credentialId: created.credentialId,
       key,
       authenticatorAttachment: "cross-platform",
+      removalVerifierHex: created.removalVerifierHex,
     });
+  });
+
+  it("reports the verifier of the removal secret of the wrapped key it made", async () => {
+    const { created } = await createFixture();
+    const secret = await deriveRemovalSecret(
+      profile,
+      new Uint8Array(32).fill(3),
+      created.wrappedKey,
+    );
+    expect(created.removalVerifierHex).toBe(await removalVerifierHex(secret));
+  });
+
+  it("reports the AAGUID a registration discloses, and none otherwise", async () => {
+    const userPresentVerified = 0x05;
+    const attestedCredential = 0x40;
+    const disclosed = [
+      0xea, 0x9b, 0x8d, 0x66, 0x4d, 0x01, 0x1d, 0x21,
+      0x3c, 0xe4, 0xb6, 0xb4, 0x8c, 0xb5, 0x75, 0xd4,
+    ];
+    const registration = (flags: number, aaguid: number[]) => ({
+      ...credential({ prf: new Uint8Array(32) }),
+      response: {
+        getAuthenticatorData: () => {
+          const data = new Uint8Array(37 + 16 + 2);
+          data[32] = flags;
+          data.set(aaguid, 37);
+          return data.buffer;
+        },
+      },
+    });
+    const create = vi
+      .fn()
+      .mockResolvedValueOnce(registration(userPresentVerified | attestedCredential, disclosed))
+      .mockResolvedValueOnce(registration(userPresentVerified | attestedCredential, new Array(16).fill(0)))
+      .mockResolvedValueOnce(registration(userPresentVerified, disclosed));
+    installCredentials({ create } as Partial<CredentialsContainer>);
+    const manager = createManager();
+
+    const aaguids = [];
+    for (let index = 0; index < 3; index++) {
+      aaguids.push((await manager.createAndWrapKey({ user, key: new Uint8Array(32) })).aaguid);
+    }
+
+    expect(aaguids).toEqual(["ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4", null, null]);
+  });
+
+  it("rewraps from the cache only output from a passkey on this device", async () => {
+    const { created, manager, storage } = await createFixture();
+    expect(storage.loadCachedPRFResult()?.authenticatorAttachment).toBe("platform");
+    await expect(
+      manager.rewrapKeyFromCache({ key: new Uint8Array(32) }),
+    ).resolves.toMatchObject({ credentialId: created.credentialId });
+
+    await manager.recoverKey({ wrappedKeys: [created.wrappedKey] });
+
+    await expect(manager.rewrapKeyFromCache({ key: new Uint8Array(32) })).resolves.toBeNull();
+    await expect(
+      manager.recoverKeyFromCache({ wrappedKeys: [created.wrappedKey] }),
+    ).resolves.toMatchObject({ authenticatorAttachment: "cross-platform" });
+  });
+
+  it("never rewraps with a cached result saved without its attachment", async () => {
+    const { created, manager, storage } = await createFixture();
+    const cached = storage.loadCachedPRFResult()!;
+    storage.saveCachedPRFResult({
+      profile: cached.profile,
+      credentialId: cached.credentialId,
+      prfOutput: cached.prfOutput,
+    });
+
+    await expect(manager.rewrapKeyFromCache({ key: new Uint8Array(32) })).resolves.toBeNull();
+    await expect(
+      manager.recoverKeyFromCache({ wrappedKeys: [created.wrappedKey] }),
+    ).resolves.toMatchObject({ authenticatorAttachment: null });
   });
 
   it("uses profile RP fields and snapshots profile and user bytes", async () => {
@@ -238,13 +314,17 @@ describe("contract flows", () => {
       },
       credentialId: "AQ",
       prfOutput: new Uint8Array(32).fill(7),
+      authenticatorAttachment: "platform" as const,
     };
     first.saveCachedPRFResult(cached);
     first.saveLocalCredentialId("AQ");
     cached.profile.prfSalt[0] = 0;
     cached.prfOutput[0] = 0;
 
-    expect(first.loadCachedPRFResult()).toMatchObject({ credentialId: "AQ" });
+    expect(first.loadCachedPRFResult()).toMatchObject({
+      credentialId: "AQ",
+      authenticatorAttachment: "platform",
+    });
     expect(first.loadCachedPRFResult()?.prfOutput[0]).toBe(7);
     expect(first.loadLocalCredentialId()).toBe("AQ");
     expect(second.loadCachedPRFResult()).toBeNull();

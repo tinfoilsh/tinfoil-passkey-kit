@@ -96,7 +96,8 @@ public final class PasskeyKeyManager {
         return CreatedWrappedKey(
             credentialId: result.credentialId,
             wrappedKey: wrapped,
-            authenticatorAttachment: result.authenticatorAttachment
+            authenticatorAttachment: result.authenticatorAttachment,
+            removalVerifierHex: try removalVerifier(of: wrapped, prfOutput: result.prfOutput)
         )
     }
 
@@ -125,7 +126,8 @@ public final class PasskeyKeyManager {
         return RecoveredKey(
             credentialId: result.credentialId,
             key: key,
-            authenticatorAttachment: result.authenticatorAttachment
+            authenticatorAttachment: result.authenticatorAttachment,
+            removalVerifierHex: try removalVerifier(of: wrapped, prfOutput: result.prfOutput)
         )
     }
 
@@ -199,7 +201,9 @@ public final class PasskeyKeyManager {
                 key: try unwrapKeyWithPRFResult(
                     wrappedKey: wrapped,
                     prfResult: PRFResult(output: cached.prfOutput)
-                )
+                ),
+                authenticatorAttachment: cached.authenticatorAttachment,
+                removalVerifierHex: try removalVerifier(of: wrapped, prfOutput: cached.prfOutput)
             )
         } catch {
             return nil
@@ -208,7 +212,9 @@ public final class PasskeyKeyManager {
 
     public func rewrapKeyFromCache(key: Data) throws -> WrappedKey? {
         try KeyWrappingCrypto.validateKey(key)
-        guard let cached = loadCachedResult() else { return nil }
+        // Output from a passkey on another device may differ from what that
+        // device gets for the same passkey, so only this device's wraps.
+        guard let cached = loadCachedResult(), cached.authenticatorAttachment == .platform else { return nil }
         return try wrapKeyWithPRFResult(
             keyMaterial: key,
             credentialId: cached.credentialId,
@@ -425,7 +431,8 @@ public final class PasskeyKeyManager {
                 CachedPRFResult(
                     profile: profile,
                     credentialId: result.credentialId,
-                    prfOutput: result.prfOutput
+                    prfOutput: result.prfOutput,
+                    authenticatorAttachment: result.authenticatorAttachment
                 )
             )
         } catch {}
@@ -434,6 +441,12 @@ public final class PasskeyKeyManager {
                 try storage?.saveLocalCredentialId(result.credentialId)
             } catch {}
         }
+    }
+
+    private func removalVerifier(of wrapped: WrappedKey, prfOutput: Data) throws -> String {
+        try KeyWrappingCrypto.removalVerifierHex(
+            KeyWrappingCrypto.removalSecret(profile: profile, prfOutput: prfOutput, wrapped: wrapped)
+        )
     }
 
     private func loadCachedResult() -> CachedPRFResult? {

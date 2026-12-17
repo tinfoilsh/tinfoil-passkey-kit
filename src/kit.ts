@@ -1,6 +1,8 @@
 import {
   copyAndValidateProfile,
+  deriveRemovalSecret,
   profilesEqual,
+  removalVerifierHex,
   unwrapKey,
   validateCredentialId,
   validateKey,
@@ -89,6 +91,10 @@ function copyUser(user: PasskeyUser): PasskeyUser {
   };
 }
 
+async function removalVerifierOf(wrapped: WrappedKey, prfOutput: Uint8Array): Promise<string> {
+  return removalVerifierHex(await deriveRemovalSecret(wrapped.profile, prfOutput, wrapped));
+}
+
 function copyExcludedCredentialIds(credentialIds: string[] | undefined): string[] {
   if (credentialIds === undefined) return [];
   if (!Array.isArray(credentialIds)) {
@@ -143,11 +149,11 @@ export function createPasskeyKeyManager(
   }
   let activeCeremony: ActiveCeremony | null = null;
 
-  async function runCeremony(
+  async function runCeremony<Result extends InternalPrfResult>(
     operation: string,
     callerSignal: AbortSignal | undefined,
-    perform: (signal: AbortSignal) => Promise<InternalPrfResult>,
-  ): Promise<InternalPrfResult> {
+    perform: (signal: AbortSignal) => Promise<Result>,
+  ): Promise<Result> {
     if (activeCeremony) {
       throw new PasskeyKeyError(
         "operation_in_progress",
@@ -165,7 +171,7 @@ export function createPasskeyKeyManager(
     const token = Symbol(operation);
     const controller = new AbortController();
     let rejectInterruption: ((error: PasskeyKeyError) => void) | undefined;
-    const interrupted = new Promise<InternalPrfResult>((_, reject) => {
+    const interrupted = new Promise<never>((_, reject) => {
       rejectInterruption = reject;
     });
     const cancel = (error: PasskeyKeyError) => {
@@ -208,6 +214,7 @@ export function createPasskeyKeyManager(
         profile: copyAndValidateProfile(profile),
         credentialId: result.credentialId,
         prfOutput: result.prfOutput.slice(),
+        authenticatorAttachment: result.authenticatorAttachment,
       });
     } catch {
       // Storage is best-effort and cannot invalidate a successful ceremony.
@@ -241,10 +248,13 @@ export function createPasskeyKeyManager(
       !(result.prfOutput instanceof Uint8Array) ||
       result.prfOutput.length !== 32
     ) return null;
+    const attachment = result.authenticatorAttachment;
     return {
       profile: cachedProfile,
       credentialId: result.credentialId,
       prfOutput: result.prfOutput.slice(),
+      authenticatorAttachment:
+        attachment === "platform" || attachment === "cross-platform" ? attachment : null,
     };
   }
 
@@ -358,6 +368,8 @@ export function createPasskeyKeyManager(
       credentialId: result.credentialId,
       wrappedKey,
       authenticatorAttachment: result.authenticatorAttachment,
+      removalVerifierHex: await removalVerifierOf(wrappedKey, result.prfOutput),
+      aaguid: result.aaguid,
     };
   }
 
@@ -469,6 +481,7 @@ export function createPasskeyKeyManager(
           "recoverKey",
         ),
         authenticatorAttachment: result.authenticatorAttachment,
+        removalVerifierHex: await removalVerifierOf(wrapped, result.prfResult.output),
       };
     },
 
@@ -490,7 +503,8 @@ export function createPasskeyKeyManager(
             },
             "recoverKeyFromCache",
           ),
-          authenticatorAttachment: null,
+          authenticatorAttachment: cached.authenticatorAttachment ?? null,
+          removalVerifierHex: await removalVerifierOf(wrapped, cached.prfOutput),
         };
       } catch {
         return null;
@@ -501,7 +515,9 @@ export function createPasskeyKeyManager(
       if (!input || typeof input !== "object") throw invalidInput("input is required");
       validateKey(input.key, "rewrapKeyFromCache");
       const cached = loadCachedResult();
-      if (!cached) return null;
+      // Output from a passkey on another device may differ from what that
+      // device gets for the same passkey, so only this device's wraps.
+      if (cached?.authenticatorAttachment !== "platform") return null;
       return wrapKeyWithPRFResult(
         {
           keyMaterial: input.key,

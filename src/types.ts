@@ -42,6 +42,15 @@ export interface CreatedWrappedKey {
   credentialId: string;
   wrappedKey: WrappedKey;
   authenticatorAttachment: PasskeyAttachment | null;
+  /** `removalVerifierHex` of the wrapped key's removal secret, for the server that stores it. */
+  removalVerifierHex: string;
+  /**
+   * The authenticator's AAGUID as a lowercase UUID, which names the password
+   * manager that holds the passkey, or `null` when the browser or
+   * authenticator does not disclose it. Reported by the authenticator and
+   * unverified: for display only.
+   */
+  aaguid: string | null;
 }
 
 export interface RecoverKeyInput {
@@ -83,6 +92,8 @@ export interface RecoveredKey {
   credentialId: string;
   key: Uint8Array;
   authenticatorAttachment: PasskeyAttachment | null;
+  /** `removalVerifierHex` of the removal secret of the wrapped key that gave the key back. */
+  removalVerifierHex: string;
 }
 
 export interface RewrapKeyInput {

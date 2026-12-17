@@ -32,7 +32,12 @@ final class PasskeyKeyManagerTests: XCTestCase {
         XCTAssertEqual(created.wrappedKey.profile, profile)
         XCTAssertEqual(
             recovered,
-            RecoveredKey(credentialId: "AQID", key: key, authenticatorAttachment: .crossPlatform)
+            RecoveredKey(
+                credentialId: "AQID",
+                key: key,
+                authenticatorAttachment: .crossPlatform,
+                removalVerifierHex: created.removalVerifierHex
+            )
         )
         XCTAssertEqual(try storage.loadCachedPRFResult()?.profile, profile)
         guard case .create(_, let relyingPartyName, _, _) = driver.requests[0] else {
@@ -209,15 +214,38 @@ final class PasskeyKeyManagerTests: XCTestCase {
         )
 
         _ = try await manager.createAndWrapKey(user: user, key: key)
+        XCTAssertEqual(try manager.rewrapKeyFromCache(key: key)?.credentialId, "AQ")
         let evaluated = try await manager.evaluateCredential(credentialIds: ["Ag"])
 
         XCTAssertEqual(evaluated.authenticatorAttachment, .crossPlatform)
         XCTAssertEqual(try storage.loadCachedPRFResult()?.credentialId, "Ag")
         XCTAssertEqual(try storage.loadLocalCredentialId(), "AQ")
-        let cached = try manager.recoverKeyFromCache(
-            wrappedKeys: [fixtureWrappedKey(credentialId: "Ag", prfOutput: Data(repeating: 4, count: 32))]
-        )
-        XCTAssertEqual(cached, RecoveredKey(credentialId: "Ag", key: key, authenticatorAttachment: nil))
+        // Another device's output unlocks but never wraps.
+        XCTAssertNil(try manager.rewrapKeyFromCache(key: key))
+        let roaming = fixtureWrappedKey(credentialId: "Ag", prfOutput: Data(repeating: 4, count: 32))
+        let cached = try manager.recoverKeyFromCache(wrappedKeys: [roaming])
+        XCTAssertEqual(cached, RecoveredKey(
+            credentialId: "Ag",
+            key: key,
+            authenticatorAttachment: .crossPlatform,
+            removalVerifierHex: try removalVerifierHex(removalSecret: deriveRemovalSecret(
+                profile: profile,
+                prfOutput: Data(repeating: 4, count: 32),
+                wrapped: roaming
+            ))
+        ))
+    }
+
+    func testAResultCachedWithoutItsAttachmentIsNeverRewrapped() async throws {
+        let storage = MemoryPasskeyKeyStorage()
+        let manager = try makeManager(driver: TestCeremonyDriver(), storage: storage)
+        try storage.saveCachedPRFResult(CachedPRFResult(
+            profile: profile,
+            credentialId: "AQ",
+            prfOutput: Data(repeating: 3, count: 32)
+        ))
+
+        XCTAssertNil(try manager.rewrapKeyFromCache(key: key))
     }
 
     func testPreferredCredentialAndImmediateModeReachDriver() async throws {
@@ -526,7 +554,16 @@ final class PasskeyKeyManagerTests: XCTestCase {
 
         XCTAssertEqual(
             recovered,
-            RecoveredKey(credentialId: "AQID", key: key, authenticatorAttachment: .platform)
+            RecoveredKey(
+                credentialId: "AQID",
+                key: key,
+                authenticatorAttachment: .platform,
+                removalVerifierHex: try removalVerifierHex(removalSecret: deriveRemovalSecret(
+                    profile: profile,
+                    prfOutput: Data(repeating: 3, count: 32),
+                    wrapped: valid
+                ))
+            )
         )
         guard case .recover(_, let ids, _) = try XCTUnwrap(driver.requests.first) else {
             return XCTFail("Expected recovery request")
