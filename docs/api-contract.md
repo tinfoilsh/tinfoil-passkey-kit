@@ -45,8 +45,9 @@ interface WrappedKeyRecord {
 
 - The record has exactly these fields, and record and profile versions must
   both be `1`.
-- `prfSalt`, `hkdfInfo`, and `credentialId` are unpadded base64url. The two hex
-  fields are lowercase.
+- `prfSalt`, `hkdfInfo`, and `credentialId` are unpadded base64url. A
+  `credentialId` is canonical and 1 to 1023 bytes, WebAuthn's limit, wherever
+  the kit takes one. The two hex fields are lowercase.
 - `encodeWrappedKeyRecord` emits UTF-8 JSON in the shown key order with no
   insignificant whitespace (Swift returns `Data`, Kotlin a `String`). `decodeWrappedKeyRecord`
   accepts any key order and insignificant whitespace, but rejects missing or

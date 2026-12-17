@@ -15,7 +15,7 @@ private val wrappedKeyFormat = Regex("[0-9a-f]{${(SECRET_BYTES + AES_GCM_TAG_BYT
  * its tag appended. None of these is secret.
  *
  * @throws PasskeyKeyException [PasskeyKeyErrorCategory.INVALID_INPUT] unless
- * [credentialId] is canonical unpadded base64url, [kekIvHex] is 12 bytes and
+ * [credentialId] is canonical unpadded base64url of 1 to 1023 bytes, [kekIvHex] is 12 bytes and
  * [wrappedKeyHex] 48 bytes of lowercase hexadecimal.
  */
 public data class WrappedKey(
