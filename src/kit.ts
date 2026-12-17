@@ -53,7 +53,11 @@ function mapCeremonyError(error: unknown, operation: string): PasskeyKeyError {
       { cause: error, operation },
     );
   }
-  if (error instanceof DOMException && error.name === "InvalidStateError") {
+  if (
+    operation === "createAndWrapKey" &&
+    error instanceof DOMException &&
+    error.name === "InvalidStateError"
+  ) {
     return new PasskeyKeyError(
       "already_registered",
       "the authenticator already holds one of the excluded credentials",

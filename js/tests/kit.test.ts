@@ -500,15 +500,17 @@ describe("enrollment attachment", () => {
     expect(excluded).toEqual([["AQID", "BAUG"]]);
   });
 
-  it("maps a matched excluded credential to already_registered", async () => {
-    installCredentials({
-      create: vi.fn(async () => {
-        throw new DOMException("", "InvalidStateError");
-      }),
+  it("maps a matched excluded credential to already_registered, only when creating", async () => {
+    const invalidState = vi.fn(async () => {
+      throw new DOMException("", "InvalidStateError");
     });
+    installCredentials({ create: invalidState, get: invalidState });
     await expect(
       createManager().createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID"] }),
     ).rejects.toMatchObject({ category: "already_registered" });
+    await expect(
+      createManager().evaluateCredential({ credentialIds: ["AQID"] }),
+    ).rejects.toMatchObject({ category: "operation_failed" });
   });
 
   it("keeps the local credential when a roaming authenticator enrolls", async () => {

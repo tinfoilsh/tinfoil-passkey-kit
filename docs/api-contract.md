@@ -68,7 +68,10 @@ defaults to 60 seconds.
   to `name`. Creation is always interactive. An authenticator keeps one passkey
   per relying party and user handle, so a second one replaces the first; pass
   every credential ID the user already has as `excludeCredentialIds`, and an
-  authenticator holding one of them refuses with `already_registered` instead.
+  authenticator reporting that it holds one of them refuses with
+  `already_registered` instead. Apple's path for saving a passkey on another
+  device reports a match as `operation_failed`; no passkey is created either
+  way.
 - `recoverKey` skips wrapped keys that are malformed or whose profile differs
   from the manager's, failing with `invalid_input` only when none remain. It
   authenticates only against the remaining credential IDs and returns the

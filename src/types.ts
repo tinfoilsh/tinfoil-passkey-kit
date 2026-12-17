@@ -31,7 +31,8 @@ export interface CreateAndWrapKeyInput {
   /**
    * Credential IDs the user already has. An authenticator that holds one
    * refuses with `already_registered` instead of creating a second passkey
-   * for the user, which would replace that one.
+   * for the user, which would replace that one. Without it, nothing is
+   * excluded.
    */
   excludeCredentialIds?: string[];
   signal?: AbortSignal;
