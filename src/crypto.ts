@@ -167,7 +167,7 @@ export async function wrapKey(
   operation = "wrapKey",
 ): Promise<WrappedKey> {
   const validatedProfile = copyAndValidateProfile(profile);
-  validateCredentialId(credentialId);
+  validateCredentialId(credentialId, operation);
   validateKey(key, operation);
   try {
     const wrappingKey = await deriveWrappingKey(prfOutput, validatedProfile);

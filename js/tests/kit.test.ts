@@ -379,6 +379,16 @@ describe("contract flows", () => {
     ).rejects.toMatchObject({ category: "invalid_input" });
   });
 
+  it("names the call that refused a credential ID to wrap under", async () => {
+    await expect(
+      createManager().wrapKeyWithPRFResult({
+        keyMaterial: new Uint8Array(32),
+        credentialId: "A".repeat(1366),
+        prfResult: { output: new Uint8Array(32) },
+      }),
+    ).rejects.toMatchObject({ category: "invalid_input", operation: "wrapKeyWithPRFResult" });
+  });
+
   it("skips malformed credential IDs during direct evaluation", async () => {
     const prf = new Uint8Array(32).fill(3);
     const get = vi.fn(async (options: CredentialRequestOptions) => {

@@ -304,7 +304,7 @@ export function createPasskeyKeyManager(
   ): Promise<WrappedKey> {
     if (!input || typeof input !== "object") throw invalidInput("input is required", operation);
     validateKey(input.keyMaterial, operation);
-    validateCredentialId(input.credentialId);
+    validateCredentialId(input.credentialId, operation);
     const keyMaterial = input.keyMaterial.slice();
     const prfOutput = copyPRFOutput(input.prfResult, operation);
     return wrapKey(
