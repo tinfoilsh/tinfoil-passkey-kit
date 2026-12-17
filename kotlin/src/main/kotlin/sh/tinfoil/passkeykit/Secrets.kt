@@ -60,6 +60,35 @@ public class KeyMaterial(
 }
 
 /**
+ * The secret that proves its holder knows the PRF output of the passkey a
+ * [WrappedKey] was wrapped under, from [deriveRemovalSecret]. Never logged or printed; send it only to
+ * remove that wrapped key, and [erase] it once it is no longer needed.
+ */
+public class RemovalSecret(
+    bytes: ByteArray,
+) {
+    @get:JvmSynthetic
+    internal val secret = SecretBytes(bytes, "removal secret")
+
+    /** A copy of the secret's bytes, which the caller owns and should clear after use. */
+    public fun toByteArray(): ByteArray = secret.copy()
+
+    /**
+     * Overwrites the bytes with zeros; any later use is refused. An operation
+     * on another thread either reads the bytes first or is refused.
+     */
+    public fun erase(): Unit = secret.erase()
+
+    /** Compares in constant time; an erased secret equals only itself. */
+    override fun equals(other: Any?): Boolean = this === other || (other is RemovalSecret && secret.sameAs(other.secret))
+
+    // Every secret has the same hash, which says nothing of its bytes.
+    override fun hashCode(): Int = RemovalSecret::class.hashCode()
+
+    override fun toString(): String = "RemovalSecret(redacted)"
+}
+
+/**
  * Exactly 32 secret bytes, copied in and only ever handed out as copies, which
  * can be erased and are refused once erased. Reading and erasing hold the same
  * lock, so no reader sees bytes that are being erased.

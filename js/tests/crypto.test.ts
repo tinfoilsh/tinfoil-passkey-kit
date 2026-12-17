@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fixtures from "../../Fixtures/interop.json" with { type: "json" };
-import { hexToBytes } from "../../src/codec.js";
+import { bytesToHex, hexToBytes } from "../../src/codec.js";
 import {
   copyAndValidateProfile,
+  deriveRemovalSecret,
   deriveWrappingKey,
+  removalSecretHex,
+  removalVerifierHex,
   unwrapKey,
   validateCredentialId,
   validateKey,
@@ -177,5 +180,56 @@ describe("key wrapping interoperability", () => {
     await expect(deriveWrappingKey(new Uint8Array(31), profile)).rejects.toMatchObject({
       category: "invalid_input",
     });
+  });
+});
+
+describe("removal secret", () => {
+  it("derives every vector's removal secret and verifier", async () => {
+    for (const vector of Object.values(fixtures.vectors)) {
+      const wrapped = wrappedFromFixture(vector);
+      const secret = await deriveRemovalSecret(
+        wrapped.profile,
+        hexToBytes(vector.prfOutputHex),
+        wrapped,
+      );
+
+      expect(removalSecretHex(secret)).toBe(vector.removalSecretHex);
+      expect(await removalVerifierHex(secret)).toBe(vector.removalVerifierHex);
+    }
+  });
+
+  it("refuses PRF output of the wrong length or that does not open the wrapped key, and another profile", async () => {
+    for (const vector of Object.values(fixtures.vectors)) {
+      const wrapped = wrappedFromFixture(vector);
+      await expect(
+        deriveRemovalSecret(wrapped.profile, hexToBytes(fixtures.negative.shortPrfOutputHex), wrapped),
+      ).rejects.toMatchObject({ category: "invalid_input" });
+      await expect(
+        deriveRemovalSecret(
+          profileFromFixture(fixtures.negative.profileMismatch),
+          hexToBytes(vector.prfOutputHex),
+          wrapped,
+        ),
+      ).rejects.toMatchObject({ category: "invalid_input" });
+      await expect(
+        deriveRemovalSecret(wrapped.profile, hexToBytes(fixtures.negative.nonOpeningPrfOutputHex), wrapped),
+      ).rejects.toMatchObject({ category: "operation_failed", operation: "deriveRemovalSecret" });
+    }
+  });
+
+  it("derives from the PRF output and wrapped key it was given, though the caller changes them", async () => {
+    const wrapped = wrappedFromFixture(javascriptVector);
+    const prfOutput = hexToBytes(javascriptVector.prfOutputHex);
+    const pending = deriveRemovalSecret(wrapped.profile, prfOutput, wrapped);
+    prfOutput.set(hexToBytes(fixtures.negative.nonOpeningPrfOutputHex));
+    wrapped.kekIvHex = fixtures.vectors.sameOutputOtherIv.wrappedKey.kekIvHex;
+
+    expect(bytesToHex(await pending)).toBe(javascriptVector.removalSecretHex);
+  });
+
+  it("encodes only a removal secret of the right length", () => {
+    expect(() => removalSecretHex(new Uint8Array(31))).toThrow(
+      expect.objectContaining({ category: "invalid_input" }),
+    );
   });
 });

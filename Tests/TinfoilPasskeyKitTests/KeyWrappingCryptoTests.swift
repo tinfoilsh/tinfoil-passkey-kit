@@ -106,6 +106,53 @@ final class KeyWrappingCryptoTests: XCTestCase {
         XCTAssertNotEqual(first.kekIvHex, second.kekIvHex)
     }
 
+    func testDerivesEveryVectorsRemovalSecretAndVerifier() throws {
+        for (name, vector) in try InteropFixtures.load().vectors {
+            let wrapped = try vector.wrappedKey.value()
+            let secret = try deriveRemovalSecret(
+                profile: wrapped.profile,
+                prfOutput: ByteCodec.hexDecode(vector.prfOutputHex),
+                wrapped: wrapped
+            )
+
+            XCTAssertEqual(try removalSecretHex(removalSecret: secret), vector.removalSecretHex, name)
+            XCTAssertEqual(try removalVerifierHex(removalSecret: secret), vector.removalVerifierHex, name)
+        }
+    }
+
+    func testRemovalSecretRefusesShortOrNonOpeningPRFOutputAndAnotherProfile() throws {
+        let fixtures = try InteropFixtures.load()
+        let shortOutput = try ByteCodec.hexDecode(fixtures.negative.shortPrfOutputHex)
+        let nonOpeningOutput = try ByteCodec.hexDecode(fixtures.negative.nonOpeningPrfOutputHex)
+        for (name, vector) in fixtures.vectors {
+            let wrapped = try vector.wrappedKey.value()
+            let prfOutput = try ByteCodec.hexDecode(vector.prfOutputHex)
+            for (profile, output) in [
+                (wrapped.profile, shortOutput),
+                (try fixtures.negative.profileMismatch.value(), prfOutput),
+            ] {
+                XCTAssertThrowsError(try deriveRemovalSecret(profile: profile, prfOutput: output, wrapped: wrapped), name) { error in
+                    guard case PasskeyKeyError.invalidInput = error else {
+                        return XCTFail("Unexpected error: \(error)")
+                    }
+                }
+            }
+            XCTAssertThrowsError(try deriveRemovalSecret(profile: wrapped.profile, prfOutput: nonOpeningOutput, wrapped: wrapped), name) { error in
+                guard case PasskeyKeyError.operationFailed = error else {
+                    return XCTFail("Unexpected error: \(error)")
+                }
+            }
+        }
+    }
+
+    func testRemovalSecretHexRefusesASecretOfTheWrongLength() {
+        XCTAssertThrowsError(try removalSecretHex(removalSecret: Data(count: 31))) { error in
+            guard case PasskeyKeyError.invalidInput = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
+
     private func fixtureVector(named name: String) throws -> InteropFixtures.Vector {
         let fixtures = try InteropFixtures.load()
         return try XCTUnwrap(fixtures.vectors[name])

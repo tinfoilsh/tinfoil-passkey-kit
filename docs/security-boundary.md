@@ -3,9 +3,14 @@
 ## Assets and trust boundaries
 
 The protected assets are the raw 32-byte content-encryption key, WebAuthn PRF
-output, and the derived key-encryption key (KEK). The credential ID, profile
-metadata, IV, and wrapped ciphertext are non-secret metadata, although
-applications may still treat them as sensitive account data.
+output, the derived key-encryption key (KEK), and the removal secret. The
+credential ID, profile metadata, IV, wrapped ciphertext, and removal verifier
+are non-secret metadata, although applications may still treat them as
+sensitive account data.
+
+The removal secret opens nothing: it is derived from the PRF output under its
+own HKDF info, so it reveals neither the KEK nor the key. Whoever holds it can
+ask a server to delete its wrapped key, so it is sent only for that removal.
 
 The authenticator evaluates PRF after user verification. The kit receives the
 PRF output, derives a non-extractable AES-256-GCM key where the platform allows,

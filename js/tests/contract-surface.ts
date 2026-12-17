@@ -1,6 +1,9 @@
 import {
   decodeWrappedKeyRecord,
+  deriveRemovalSecret,
   encodeWrappedKeyRecord,
+  removalSecretHex,
+  removalVerifierHex,
   unwrapKey,
   wrapKey,
 } from "../../src/index.js";
@@ -141,6 +144,14 @@ const unwrapKeySignature: (
   wrapped: WrappedKey,
   operation?: string,
 ) => Promise<Uint8Array> = unwrapKey;
+const deriveRemovalSecretSignature: (
+  profile: PasskeyKeyProfile,
+  prfOutput: Uint8Array,
+  wrapped: WrappedKey,
+) => Promise<Uint8Array> = deriveRemovalSecret;
+const removalVerifierHexSignature: (removalSecret: Uint8Array) => Promise<string> =
+  removalVerifierHex;
+const removalSecretHexSignature: (removalSecret: Uint8Array) => string = removalSecretHex;
 type StorageMethods = Assert<
   Equal<
     PasskeyKeyStorage,
@@ -178,4 +189,7 @@ export const contractCodec = {
   decodeSignature,
   wrapKeySignature,
   unwrapKeySignature,
+  deriveRemovalSecretSignature,
+  removalVerifierHexSignature,
+  removalSecretHexSignature,
 };

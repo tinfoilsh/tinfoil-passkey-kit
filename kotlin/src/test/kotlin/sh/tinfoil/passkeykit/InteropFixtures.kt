@@ -15,6 +15,8 @@ internal object InteropFixtures {
         val prfOutput: ByteArray,
         val key: ByteArray,
         val canonicalRecord: String,
+        val removalSecret: ByteArray,
+        val removalVerifierHex: String,
     )
 
     class MalformedField(
@@ -31,6 +33,8 @@ internal object InteropFixtures {
                 prfOutput = vector.hex("prfOutputHex"),
                 key = vector.hex("keyHex"),
                 canonicalRecord = vector["canonicalRecord"].asString,
+                removalSecret = vector.hex("removalSecretHex"),
+                removalVerifierHex = vector["removalVerifierHex"].asString,
             )
         }
 
@@ -39,6 +43,10 @@ internal object InteropFixtures {
     val profileMismatch: PasskeyKeyProfile = profile(negative.getAsJsonObject("profileMismatch"))
 
     val tamperedWrappedKeyHex: String = negative["tamperedWrappedKeyHex"].asString
+
+    val shortPrfOutput: ByteArray = negative.hex("shortPrfOutputHex")
+
+    val nonOpeningPrfOutput: ByteArray = negative.hex("nonOpeningPrfOutputHex")
 
     val malformedFields: List<MalformedField> =
         negative.getAsJsonArray("malformedFields").map {

@@ -39,6 +39,8 @@ struct InteropFixtures: Decodable {
         let prfOutputHex: String
         let keyHex: String
         let canonicalRecord: String
+        let removalSecretHex: String
+        let removalVerifierHex: String
     }
 
     struct MalformedField: Decodable {
@@ -50,6 +52,8 @@ struct InteropFixtures: Decodable {
         let profileMismatch: Profile
         let tamperedWrappedKeyHex: String
         let malformedFields: [MalformedField]
+        let shortPrfOutputHex: String
+        let nonOpeningPrfOutputHex: String
     }
 
     let vectors: [String: Vector]

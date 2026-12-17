@@ -45,6 +45,8 @@ cd kotlin
 Changes to profiles, key derivation, codecs, or wrapped records must update
 `Fixtures/interop.json`. JavaScript, Swift, and Kotlin tests must consume the
 same fixture values and continue to open records produced by the others.
+`Fixtures/removal_vectors.py` derives the removal-proof values independently of
+the kit; run it with `--check` after changing them.
 Keep deterministic IV control internal to tests; do not add it to a public API.
 
 Real WebAuthn PRF behavior requires manual testing with real authenticators.
