@@ -117,14 +117,24 @@ jobs:
 
       - name: Check the package is the tagged version
         run: |
-          version=$(tar -xOzf package.tgz package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
+          manifest=$(tar -xOzf package.tgz package/package.json)
+          name=$(node -p 'JSON.parse(process.argv[1]).name' "$manifest")
+          version=$(node -p 'JSON.parse(process.argv[1]).version' "$manifest")
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "::error::the package is version $version, not $GITHUB_REF_NAME"
             exit 1
           fi
+          echo "PACKAGE=$name@$version" >> "$GITHUB_ENV"
 
+      # A rerun after the publish, as when creating the GitHub release
+      # failed, finds the version published and goes on to the release.
       - name: Publish to npm
-        run: npm publish ./package.tgz --access public --provenance --ignore-scripts
+        run: |
+          if [ -n "$(npm view "$PACKAGE" version 2>/dev/null)" ]; then
+            echo "$PACKAGE is already published"
+          else
+            npm publish ./package.tgz --access public --provenance --ignore-scripts
+          fi
 
       - name: Create GitHub release
         env:
