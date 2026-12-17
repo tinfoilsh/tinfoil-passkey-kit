@@ -12,6 +12,8 @@ const PRF_OUTPUT_BYTES = 32;
 const AES_GCM_IV_BYTES = 12;
 const AES_GCM_TAG_BYTES = 16;
 const REMOVAL_SECRET_BYTES = 32;
+// WebAuthn's limit on a credential ID's length.
+const MAX_CREDENTIAL_ID_BYTES = 1023;
 const REMOVAL_SECRET_INFO = new TextEncoder().encode("tinfoil-passkey-kit-removal-v1");
 export const PROFILE_KEYS = [
   "version",
@@ -85,7 +87,9 @@ export function decodeCanonicalBase64Url(value: unknown, field: string): Uint8Ar
 }
 
 export function validateCredentialId(credentialId: string): void {
-  decodeCanonicalBase64Url(credentialId, "credentialId");
+  if (decodeCanonicalBase64Url(credentialId, "credentialId").length > MAX_CREDENTIAL_ID_BYTES) {
+    throw invalidInput(`credentialId must be at most ${MAX_CREDENTIAL_ID_BYTES} bytes`);
+  }
 }
 
 export function validateKey(key: Uint8Array, operation?: string): void {

@@ -124,7 +124,7 @@ private final class ApplePasskeyCeremonyController: NSObject, CeremonyControllin
         credentialIds: [String],
         interaction: PasskeyInteraction
     ) throws {
-        let ids = try credentialIds.map { try ByteCodec.base64URLDecode($0) }
+        let ids = try credentialIds.map { try ByteCodec.credentialIDDecode($0) }
         let platformProvider = ASAuthorizationPlatformPublicKeyCredentialProvider(
             relyingPartyIdentifier: profile.relyingPartyId
         )
@@ -294,7 +294,7 @@ func registrationRequest(
     challenge: Data
 ) throws -> ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest {
     let excluded = try excludeCredentialIds.map {
-        ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: try ByteCodec.base64URLDecode($0))
+        ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: try ByteCodec.credentialIDDecode($0))
     }
     let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(
         relyingPartyIdentifier: profile.relyingPartyId

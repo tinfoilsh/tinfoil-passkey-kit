@@ -3,6 +3,9 @@ package sh.tinfoil.passkeykit
 internal const val AES_GCM_IV_BYTES = 12
 internal const val AES_GCM_TAG_BYTES = 16
 
+// WebAuthn's limit on a credential ID's length.
+private const val MAX_CREDENTIAL_ID_BYTES = 1023
+
 private val kekIvFormat = Regex("[0-9a-f]{${AES_GCM_IV_BYTES * 2}}")
 private val wrappedKeyFormat = Regex("[0-9a-f]{${(SECRET_BYTES + AES_GCM_TAG_BYTES) * 2}}")
 
@@ -22,7 +25,9 @@ public data class WrappedKey(
     public val wrappedKeyHex: String,
 ) {
     init {
-        ByteCodec.base64UrlDecode(credentialId, "credentialId")
+        if (ByteCodec.base64UrlDecode(credentialId, "credentialId").size > MAX_CREDENTIAL_ID_BYTES) {
+            throw invalidInput("credentialId must be at most $MAX_CREDENTIAL_ID_BYTES bytes")
+        }
         if (!kekIvFormat.matches(kekIvHex)) {
             throw invalidInput("kekIvHex must be a lowercase 12-byte hex value")
         }

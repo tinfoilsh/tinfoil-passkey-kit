@@ -77,7 +77,7 @@ public final class PasskeyKeyManager {
         try validate(user: user)
         try KeyWrappingCrypto.validateKey(key)
         for credentialId in excludeCredentialIds {
-            _ = try ByteCodec.base64URLDecode(credentialId)
+            _ = try ByteCodec.credentialIDDecode(credentialId)
         }
         let result = try await runCeremony(
             request: .create(
@@ -153,7 +153,7 @@ public final class PasskeyKeyManager {
     ) throws -> WrappedKey {
         try KeyWrappingCrypto.validateKey(keyMaterial)
         try KeyWrappingCrypto.validatePRFOutput(prfResult.output)
-        _ = try ByteCodec.base64URLDecode(credentialId)
+        _ = try ByteCodec.credentialIDDecode(credentialId)
         let credentialId = Self.copy(credentialId)
         return try KeyWrappingCrypto.wrap(
             profile: Self.copy(profile),
@@ -293,7 +293,7 @@ public final class PasskeyKeyManager {
         case .success(let ceremonyResult):
             do {
                 try KeyWrappingCrypto.validatePRFOutput(ceremonyResult.prfOutput)
-                _ = try ByteCodec.base64URLDecode(ceremonyResult.credentialId)
+                _ = try ByteCodec.credentialIDDecode(ceremonyResult.credentialId)
                 active.continuation.resume(returning: ceremonyResult)
             } catch {
                 active.continuation.resume(throwing: error)
@@ -389,7 +389,7 @@ public final class PasskeyKeyManager {
         // the valid ones.
         let credentialIds = credentialIds
             .filter { seen.insert($0).inserted }
-            .filter { (try? ByteCodec.base64URLDecode($0)) != nil }
+            .filter { (try? ByteCodec.credentialIDDecode($0)) != nil }
         guard !credentialIds.isEmpty else {
             throw PasskeyKeyError.invalidInput(
                 diagnostic: "no credential ID is valid unpadded base64url"
@@ -441,7 +441,7 @@ public final class PasskeyKeyManager {
             guard let result = try storage?.loadCachedPRFResult(),
                   result.profile == profile,
                   result.prfOutput.count == KeyWrappingCrypto.prfOutputByteCount,
-                  (try? ByteCodec.base64URLDecode(result.credentialId)) != nil else {
+                  (try? ByteCodec.credentialIDDecode(result.credentialId)) != nil else {
                 return nil
             }
             return result

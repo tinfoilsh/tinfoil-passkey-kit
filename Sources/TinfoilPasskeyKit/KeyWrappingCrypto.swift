@@ -94,7 +94,7 @@ enum KeyWrappingCrypto {
         guard wrapped.profile == profile else {
             throw PasskeyKeyError.invalidInput(diagnostic: "wrapped key profile mismatch")
         }
-        _ = try ByteCodec.base64URLDecode(wrapped.credentialId)
+        _ = try ByteCodec.credentialIDDecode(wrapped.credentialId)
         guard wrapped.kekIvHex.count == ivByteCount * 2,
               wrapped.wrappedKeyHex.count == (keyByteCount + tagByteCount) * 2 else {
             throw PasskeyKeyError.invalidInput(diagnostic: "wrapped key has an invalid length")
@@ -127,7 +127,7 @@ enum KeyWrappingCrypto {
     ) throws -> WrappedKey {
         try validateKey(key)
         try validatePRFOutput(prfOutput)
-        _ = try ByteCodec.base64URLDecode(credentialId)
+        _ = try ByteCodec.credentialIDDecode(credentialId)
         do {
             guard iv.count == ivByteCount else {
                 throw PasskeyKeyError.invalidInput(diagnostic: "AES-GCM IV must be exactly 12 bytes")

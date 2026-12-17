@@ -493,9 +493,11 @@ describe("enrollment attachment", () => {
     const manager = createManager();
 
     await manager.createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID", "BAUG"] });
-    await expect(
-      manager.createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID", "A+"] }),
-    ).rejects.toMatchObject({ category: "invalid_input" });
+    for (const malformed of ["A+", "A".repeat(1366)]) {
+      await expect(
+        manager.createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID", malformed] }),
+      ).rejects.toMatchObject({ category: "invalid_input" });
+    }
 
     expect(excluded).toEqual([["AQID", "BAUG"]]);
   });
