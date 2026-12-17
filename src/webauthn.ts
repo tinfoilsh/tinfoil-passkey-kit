@@ -106,7 +106,7 @@ export async function createPrfCredential(
     throw invalidInput("user.displayName must be a non-empty string");
   }
 
-  const credential = (await navigator.credentials.create({
+  const options: CredentialCreationOptions = {
     signal,
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(CHALLENGE_BYTES)),
@@ -134,7 +134,28 @@ export async function createPrfCredential(
         prf: { eval: { first: context.prfInput.slice() } },
       } as AuthenticationExtensionsClientInputs,
     },
-  })) as PublicKeyCredential | null;
+  };
+  let created: Credential | null;
+  try {
+    created = await navigator.credentials.create(options);
+  } catch (error) {
+    // Creation refuses with InvalidStateError for an excluded credential the
+    // authenticator holds; without exclusions the error means something
+    // else, such as a request already pending.
+    if (
+      excludeCredentialIds.length > 0 &&
+      error instanceof DOMException &&
+      error.name === "InvalidStateError"
+    ) {
+      throw new PasskeyKeyError(
+        "already_registered",
+        "the authenticator already holds one of the excluded credentials",
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+  const credential = created as PublicKeyCredential | null;
 
   if (!credential) {
     throw new PasskeyKeyError(

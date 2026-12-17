@@ -53,17 +53,6 @@ function mapCeremonyError(error: unknown, operation: string): PasskeyKeyError {
       { cause: error, operation },
     );
   }
-  if (
-    operation === "createAndWrapKey" &&
-    error instanceof DOMException &&
-    error.name === "InvalidStateError"
-  ) {
-    return new PasskeyKeyError(
-      "already_registered",
-      "the authenticator already holds one of the excluded credentials",
-      { cause: error, operation },
-    );
-  }
   if (error instanceof DOMException && error.name === "AbortError") {
     return new PasskeyKeyError("cancelled", "the passkey operation was cancelled", {
       cause: error,

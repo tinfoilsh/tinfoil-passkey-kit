@@ -500,14 +500,37 @@ describe("enrollment attachment", () => {
     expect(excluded).toEqual([["AQID", "BAUG"]]);
   });
 
-  it("maps a matched excluded credential to already_registered, only when creating", async () => {
-    const invalidState = vi.fn(async () => {
-      throw new DOMException("", "InvalidStateError");
+  it("maps InvalidStateError to already_registered only when creation excluded credentials", async () => {
+    const refusing = (name: string) =>
+      vi.fn(async () => {
+        throw new DOMException("", name);
+      });
+    const createRefused = (name: string, excludeCredentialIds?: string[]) => {
+      installCredentials({ create: refusing(name) });
+      return createManager().createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds });
+    };
+
+    await expect(createRefused("InvalidStateError", ["AQID"])).rejects.toMatchObject({
+      category: "already_registered",
+      operation: "createAndWrapKey",
     });
-    installCredentials({ create: invalidState, get: invalidState });
+    // Without exclusions it means something else, such as a request already pending.
+    for (const excluded of [undefined, []]) {
+      await expect(createRefused("InvalidStateError", excluded)).rejects.toMatchObject({
+        category: "operation_failed",
+      });
+    }
+    for (const name of ["SecurityError", "NotSupportedError", "UnknownError"]) {
+      await expect(createRefused(name, ["AQID"])).rejects.toMatchObject({ category: "operation_failed" });
+    }
+    await expect(createRefused("AbortError", ["AQID"])).rejects.toMatchObject({ category: "cancelled" });
+
+    // A passkey was created: its PRF follow-up refusing is no match.
+    installCredentials({ create: vi.fn(async () => credential()), get: refusing("InvalidStateError") });
     await expect(
       createManager().createAndWrapKey({ user, key: new Uint8Array(32), excludeCredentialIds: ["AQID"] }),
-    ).rejects.toMatchObject({ category: "already_registered" });
+    ).rejects.toMatchObject({ category: "operation_failed" });
+    installCredentials({ get: refusing("InvalidStateError") });
     await expect(
       createManager().evaluateCredential({ credentialIds: ["AQID"] }),
     ).rejects.toMatchObject({ category: "operation_failed" });

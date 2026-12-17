@@ -322,7 +322,9 @@ func passkeyKeyError(
             ? nil
             : "a passkey was created, but PRF evaluation was cancelled; no wrapped key is available"
         return .cancelled(diagnostic: diagnostic, underlying: error)
-    case .matchedExcludedCredential:
+    // Only creation matches an excluded credential; once a passkey was
+    // created, the error is its PRF evaluation's.
+    case .matchedExcludedCredential where createdCredentialId == nil:
         return .alreadyRegistered(
             diagnostic: "the authenticator already holds one of the excluded credentials",
             underlying: error

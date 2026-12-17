@@ -35,4 +35,28 @@ final class PasskeyCeremonyTests: XCTestCase {
         guard case .alreadyRegistered = matched else { return XCTFail("Unexpected error: \(matched)") }
         guard case .operationFailed = failed else { return XCTFail("Unexpected error: \(failed)") }
     }
+
+    /// A cancel sends no one to the flow for a passkey the authenticator
+    /// holds, and neither does a match reported after a passkey was created,
+    /// which only its PRF evaluation can report, nor Apple's path for saving
+    /// on another device.
+    func testOnlyAMatchOnCreationIsAlreadyRegistered() {
+        for createdCredentialId in [nil, "AQID"] as [String?] {
+            let cancelled = passkeyKeyError(
+                fromAuthorizationError: ASAuthorizationError(.canceled),
+                createdCredentialId: createdCredentialId
+            )
+            guard case .cancelled = cancelled else { return XCTFail("Unexpected error: \(cancelled)") }
+        }
+        for (code, createdCredentialId) in [
+            (ASAuthorizationError.Code.unknown, nil),
+            (ASAuthorizationError.Code.matchedExcludedCredential, "AQID"),
+        ] as [(ASAuthorizationError.Code, String?)] {
+            let failed = passkeyKeyError(
+                fromAuthorizationError: ASAuthorizationError(code),
+                createdCredentialId: createdCredentialId
+            )
+            guard case .operationFailed = failed else { return XCTFail("Unexpected error: \(failed)") }
+        }
+    }
 }
