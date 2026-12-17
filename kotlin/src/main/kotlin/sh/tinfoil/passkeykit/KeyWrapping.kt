@@ -110,8 +110,9 @@ private fun wrappingKey(
 /**
  * Runs [block], reporting a JCA failure as [PasskeyKeyErrorCategory.OPERATION_FAILED]:
  * a checked [GeneralSecurityException], or the [ProviderException] a provider
- * throws for an internal failure.
+ * throws for an internal failure. Synthetic, so that Java cannot call it.
  */
+@JvmSynthetic
 internal inline fun <T> failingAs(
     message: String,
     block: () -> T,
