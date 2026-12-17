@@ -124,7 +124,7 @@ type EvaluatedCredentialFields = Assert<
 type RecoveredKeyFields = Assert<
   Equal<
     keyof RecoveredKey,
-    "credentialId" | "key" | "authenticatorAttachment" | "removalVerifierHex"
+    "credentialId" | "key" | "wrappedKey" | "authenticatorAttachment" | "removalVerifierHex"
   >
 >;
 type WrappedKeyRecordFields = Assert<

@@ -18,6 +18,7 @@ import type {
   PasskeyKeyManager,
   PasskeyKeyManagerConfig,
   PasskeyUser,
+  PRFResult,
   RecoverKeyInput,
   UnwrapKeyWithPRFResultInput,
   WrapKeyWithPRFResultInput,
@@ -344,6 +345,30 @@ export function createPasskeyKeyManager(
     return unwrapKey(profile, prfOutput, wrappedKey, operation);
   }
 
+  /**
+   * The first of `wrappedKeys` for `credentialId` that `prfResult` opens, in
+   * order, with the key it gives back: a host may hold several for one
+   * credential, as one per registry.
+   */
+  async function openFirst(
+    wrappedKeys: WrappedKey[],
+    credentialId: string,
+    prfResult: PRFResult,
+    operation: string,
+  ): Promise<{ wrappedKey: WrappedKey; key: Uint8Array }> {
+    const candidates = wrappedKeys.filter((candidate) => candidate.credentialId === credentialId);
+    if (candidates.length === 0) throw invalidInput("credential has no matching wrapped key", operation);
+    let failure: unknown;
+    for (const wrappedKey of candidates) {
+      try {
+        return { wrappedKey, key: await unwrapKeyWithPRFResult({ wrappedKey, prfResult }, operation) };
+      } catch (error) {
+        failure = error;
+      }
+    }
+    throw failure;
+  }
+
   async function createAndWrapKey(input: CreateAndWrapKeyInput) {
     if (!input || typeof input !== "object") throw invalidInput("input is required");
     validateKey(input.key, "createAndWrapKey");
@@ -479,18 +504,13 @@ export function createPasskeyKeyManager(
         },
         "recoverKey",
       );
-      const wrapped = wrappedKeys.find(
-        (candidate) => candidate.credentialId === result.credentialId,
-      );
-      if (!wrapped) throw invalidInput("credential has no matching wrapped key", "recoverKey");
+      const opened = await openFirst(wrappedKeys, result.credentialId, result.prfResult, "recoverKey");
       return {
         credentialId: result.credentialId,
-        key: await unwrapKeyWithPRFResult(
-          { wrappedKey: wrapped, prfResult: result.prfResult },
-          "recoverKey",
-        ),
+        key: opened.key,
+        wrappedKey: opened.wrappedKey,
         authenticatorAttachment: result.authenticatorAttachment,
-        removalVerifierHex: await removalVerifierOf(wrapped, result.prfResult.output),
+        removalVerifierHex: await removalVerifierOf(opened.wrappedKey, result.prfResult.output),
       };
     },
 
@@ -498,22 +518,19 @@ export function createPasskeyKeyManager(
       const wrappedKeys = prepareRecovery(input);
       const cached = loadCachedResult();
       if (!cached) return null;
-      const wrapped = wrappedKeys.find(
-        (candidate) => candidate.credentialId === cached.credentialId,
-      );
-      if (!wrapped) return null;
       try {
+        const opened = await openFirst(
+          wrappedKeys,
+          cached.credentialId,
+          { output: cached.prfOutput },
+          "recoverKeyFromCache",
+        );
         return {
           credentialId: cached.credentialId,
-          key: await unwrapKeyWithPRFResult(
-            {
-              wrappedKey: wrapped,
-              prfResult: { output: cached.prfOutput },
-            },
-            "recoverKeyFromCache",
-          ),
+          key: opened.key,
+          wrappedKey: opened.wrappedKey,
           authenticatorAttachment: cached.authenticatorAttachment ?? null,
-          removalVerifierHex: await removalVerifierOf(wrapped, cached.prfOutput),
+          removalVerifierHex: await removalVerifierOf(opened.wrappedKey, cached.prfOutput),
         };
       } catch {
         return null;

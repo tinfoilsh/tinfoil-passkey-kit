@@ -130,6 +130,9 @@ public struct CreatedWrappedKey: Equatable, Sendable {
 public struct RecoveredKey: Equatable, Sendable {
     public let credentialId: String
     public let key: Data
+    /// The wrapped key that gave the key back, of the wrapped keys for
+    /// `credentialId`.
+    public let wrappedKey: WrappedKey
     public let authenticatorAttachment: PasskeyAttachment?
     /// `removalVerifierHex` of the removal secret of the wrapped key that
     /// gave the key back.
@@ -138,11 +141,13 @@ public struct RecoveredKey: Equatable, Sendable {
     public init(
         credentialId: String,
         key: Data,
+        wrappedKey: WrappedKey,
         authenticatorAttachment: PasskeyAttachment? = nil,
         removalVerifierHex: String
     ) {
         self.credentialId = credentialId
         self.key = key
+        self.wrappedKey = wrappedKey
         self.authenticatorAttachment = authenticatorAttachment
         self.removalVerifierHex = removalVerifierHex
     }

@@ -76,7 +76,9 @@ defaults to 60 seconds.
 - `recoverKey` skips wrapped keys that are malformed or whose profile differs
   from the manager's, failing with `invalid_input` only when none remain. It
   authenticates only against the remaining credential IDs and returns the
-  matched credential ID and key.
+  matched credential ID, the key, and the wrapped key that gave it back. Of
+  several wrapped keys for the matched credential, it tries each in order and
+  reports the first that opens; `recoverKeyFromCache` does the same.
 - `recoverKeyFromCache` and `rewrapKeyFromCache` never start a ceremony and
   return `null` when no usable matching-profile cache exists. Storage failures
   do not discard a successful ceremony. `rewrapKeyFromCache` also returns

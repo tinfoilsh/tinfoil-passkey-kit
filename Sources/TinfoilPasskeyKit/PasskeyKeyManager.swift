@@ -112,22 +112,13 @@ public final class PasskeyKeyManager {
             preferredCredentialId: preferredCredentialId,
             interaction: interaction
         )
-        guard let wrapped = usableKeys.first(where: {
-            $0.credentialId == result.credentialId
-        }) else {
-            throw PasskeyKeyError.invalidInput(
-                diagnostic: "credential has no matching wrapped key"
-            )
-        }
-        let key = try unwrapKeyWithPRFResult(
-            wrappedKey: wrapped,
-            prfResult: PRFResult(output: result.prfOutput)
-        )
+        let opened = try openFirst(usableKeys, credentialId: result.credentialId, prfOutput: result.prfOutput)
         return RecoveredKey(
             credentialId: result.credentialId,
-            key: key,
+            key: opened.key,
+            wrappedKey: opened.wrappedKey,
             authenticatorAttachment: result.authenticatorAttachment,
-            removalVerifierHex: try removalVerifier(of: wrapped, prfOutput: result.prfOutput)
+            removalVerifierHex: try removalVerifier(of: opened.wrappedKey, prfOutput: result.prfOutput)
         )
     }
 
@@ -189,21 +180,15 @@ public final class PasskeyKeyManager {
         preferredCredentialId: String? = nil
     ) throws -> RecoveredKey? {
         let usableKeys = try usableWrappedKeys(wrappedKeys)
-        guard let cached = loadCachedResult(),
-              let wrapped = usableKeys.first(where: {
-                  $0.credentialId == cached.credentialId
-              }) else {
-            return nil
-        }
+        guard let cached = loadCachedResult() else { return nil }
         do {
+            let opened = try openFirst(usableKeys, credentialId: cached.credentialId, prfOutput: cached.prfOutput)
             return RecoveredKey(
                 credentialId: cached.credentialId,
-                key: try unwrapKeyWithPRFResult(
-                    wrappedKey: wrapped,
-                    prfResult: PRFResult(output: cached.prfOutput)
-                ),
+                key: opened.key,
+                wrappedKey: opened.wrappedKey,
                 authenticatorAttachment: cached.authenticatorAttachment,
-                removalVerifierHex: try removalVerifier(of: wrapped, prfOutput: cached.prfOutput)
+                removalVerifierHex: try removalVerifier(of: opened.wrappedKey, prfOutput: cached.prfOutput)
             )
         } catch {
             return nil
@@ -468,6 +453,30 @@ public final class PasskeyKeyManager {
             KeyWrappingCrypto.removalSecret(profile: profile, prfOutput: prfOutput, wrapped: wrapped)
         )
     }
+    /// The first of `wrappedKeys` for `credentialId` that `prfOutput` opens,
+    /// in order, with the key it gives back: a host may hold several for one
+    /// credential, as one per registry.
+    private func openFirst(
+        _ wrappedKeys: [WrappedKey],
+        credentialId: String,
+        prfOutput: Data
+    ) throws -> (wrappedKey: WrappedKey, key: Data) {
+        let candidates = wrappedKeys.filter { $0.credentialId == credentialId }
+        guard !candidates.isEmpty else {
+            throw PasskeyKeyError.invalidInput(diagnostic: "credential has no matching wrapped key")
+        }
+        var failure: Error?
+        for wrappedKey in candidates {
+            do {
+                let key = try unwrapKeyWithPRFResult(wrappedKey: wrappedKey, prfResult: PRFResult(output: prfOutput))
+                return (wrappedKey, key)
+            } catch {
+                failure = error
+            }
+        }
+        throw failure ?? PasskeyKeyError.operationFailed(diagnostic: "failed to recover key")
+    }
+
 
     private func loadCachedResult() -> CachedPRFResult? {
         do {

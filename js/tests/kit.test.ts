@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bufferSourceToArrayBuffer, bytesToBase64Url } from "../../src/codec.js";
-import { deriveRemovalSecret, removalVerifierHex } from "../../src/crypto.js";
+import { deriveRemovalSecret, removalVerifierHex, wrapKey } from "../../src/crypto.js";
 import { createPasskeyKeyManager } from "../../src/kit.js";
 import {
   createInsecureBrowserLocalStoragePasskeyKeyStorage,
@@ -88,6 +88,7 @@ describe("contract flows", () => {
     expect(recovered).toEqual({
       credentialId: created.credentialId,
       key,
+      wrappedKey: created.wrappedKey,
       authenticatorAttachment: "cross-platform",
       removalVerifierHex: created.removalVerifierHex,
     });
@@ -182,7 +183,30 @@ describe("contract flows", () => {
     }
   });
 
-  it("never rewraps with a cached result saved without its attachment", async () => {
+  it("reports which of several wrapped keys for the credential opened, with its verifier", async () => {
+    const key = new Uint8Array(32).fill(4);
+    const output = new Uint8Array(32).fill(6);
+    const other = await wrapKey(profile, "BAUG", new Uint8Array(32).fill(7), key);
+    const stale = await wrapKey(profile, "AQID", new Uint8Array(32).fill(5), key);
+    const current = await wrapKey(profile, "AQID", output, key);
+    installCredentials({
+      get: vi.fn(async () => credential({ rawId: new Uint8Array([1, 2, 3]), prf: output })),
+    });
+    const manager = createManager({ storage: createMemoryPasskeyKeyStorage() });
+    const opened = {
+      credentialId: "AQID",
+      key,
+      wrappedKey: current,
+      removalVerifierHex: await removalVerifierHex(await deriveRemovalSecret(profile, output, current)),
+    };
+
+    await expect(manager.recoverKey({ wrappedKeys: [other, stale, current] })).resolves.toMatchObject(opened);
+    await expect(
+      manager.recoverKeyFromCache({ wrappedKeys: [other, stale, current] }),
+    ).resolves.toMatchObject(opened);
+  });
+
+  it("never rewraps with a cached result of unknown attachment", async () => {
     const { created, manager, storage } = await createFixture();
     const cached = storage.loadCachedPRFResult()!;
     storage.saveCachedPRFResult({

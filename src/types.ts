@@ -97,6 +97,8 @@ export interface UnwrapKeyWithPRFResultInput {
 export interface RecoveredKey {
   credentialId: string;
   key: Uint8Array;
+  /** The wrapped key that gave the key back, of the wrapped keys for `credentialId`. */
+  wrappedKey: WrappedKey;
   authenticatorAttachment: PasskeyAttachment | null;
   /** `removalVerifierHex` of the removal secret of the wrapped key that gave the key back. */
   removalVerifierHex: string;

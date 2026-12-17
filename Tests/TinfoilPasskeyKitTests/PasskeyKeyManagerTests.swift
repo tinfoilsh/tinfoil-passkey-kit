@@ -35,6 +35,7 @@ final class PasskeyKeyManagerTests: XCTestCase {
             RecoveredKey(
                 credentialId: "AQID",
                 key: key,
+                wrappedKey: created.wrappedKey,
                 authenticatorAttachment: .crossPlatform,
                 removalVerifierHex: created.removalVerifierHex
             )
@@ -239,6 +240,7 @@ final class PasskeyKeyManagerTests: XCTestCase {
             key: key,
             authenticatorAttachment: .crossPlatform,
             removalVerifierHex: try removalVerifierHex(removalSecret: deriveRemovalSecret(
+            wrappedKey: roaming,
                 profile: profile,
                 prfOutput: Data(repeating: 4, count: 32),
                 wrapped: roaming
@@ -248,6 +250,34 @@ final class PasskeyKeyManagerTests: XCTestCase {
 
     func testAResultCachedWithoutItsAttachmentIsNeverRewrapped() async throws {
         let storage = MemoryPasskeyKeyStorage()
+    /// A host may hold several wrapped keys for one credential: recovery
+    /// opens each in turn and reports the one that opened, with its verifier.
+    func testRecoveryReportsWhichWrappedKeyForTheCredentialOpened() async throws {
+        let output = Data(repeating: 6, count: 32)
+        let other = try wrapKey(profile: profile, credentialId: "BAUG", prfOutput: Data(repeating: 7, count: 32), key: key)
+        let stale = try wrapKey(profile: profile, credentialId: "AQID", prfOutput: Data(repeating: 5, count: 32), key: key)
+        let current = try wrapKey(profile: profile, credentialId: "AQID", prfOutput: output, key: key)
+        let manager = try makeManager(
+            driver: TestCeremonyDriver(behaviors: [.immediate(.success(result(prfOutput: output)))]),
+            storage: MemoryPasskeyKeyStorage()
+        )
+        let opened = RecoveredKey(
+            credentialId: "AQID",
+            key: key,
+            wrappedKey: current,
+            authenticatorAttachment: .platform,
+            removalVerifierHex: try removalVerifierHex(removalSecret: deriveRemovalSecret(
+                profile: profile,
+                prfOutput: output,
+                wrapped: current
+            ))
+        )
+
+        let recovered = try await manager.recoverKey(wrappedKeys: [other, stale, current])
+        XCTAssertEqual(recovered, opened)
+        XCTAssertEqual(try manager.recoverKeyFromCache(wrappedKeys: [other, stale, current]), opened)
+    }
+
         let manager = try makeManager(driver: TestCeremonyDriver(), storage: storage)
         try storage.saveCachedPRFResult(CachedPRFResult(
             profile: profile,
@@ -570,6 +600,7 @@ final class PasskeyKeyManagerTests: XCTestCase {
                 key: key,
                 authenticatorAttachment: .platform,
                 removalVerifierHex: try removalVerifierHex(removalSecret: deriveRemovalSecret(
+                wrappedKey: valid,
                     profile: profile,
                     prfOutput: Data(repeating: 3, count: 32),
                     wrapped: valid

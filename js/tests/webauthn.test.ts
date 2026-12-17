@@ -70,6 +70,7 @@ describe("WebAuthn PRF output", () => {
     await expect(manager.recoverKey({ wrappedKeys: [wrappedKey] })).resolves.toEqual({
       credentialId: CREDENTIAL_ID,
       key,
+      wrappedKey,
       authenticatorAttachment: "platform",
       removalVerifierHex,
     });
@@ -79,6 +80,7 @@ describe("WebAuthn PRF output", () => {
     ).resolves.toEqual({
       credentialId: CREDENTIAL_ID,
       key,
+      wrappedKey,
       authenticatorAttachment: "platform",
       removalVerifierHex,
     });
@@ -99,6 +101,7 @@ describe("WebAuthn PRF output", () => {
     await expect(manager.recoverKey({ wrappedKeys: [wrappedKey] })).resolves.toEqual({
       credentialId: CREDENTIAL_ID,
       key,
+      wrappedKey,
       authenticatorAttachment: "platform",
       removalVerifierHex,
     });
