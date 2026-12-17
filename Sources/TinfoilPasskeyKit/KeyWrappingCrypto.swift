@@ -44,12 +44,15 @@ public func unwrapKey(
 /// the wrapped key's IV, under an info of its own: it reveals nothing about
 /// the key-encryption key, and each wrapped key has its own. Send it only
 /// to remove that wrapped key; store `removalVerifierHex` of it instead.
+/// PRF output that does not open `wrapped` is refused with
+/// `PasskeyKeyError.operationFailed`: its secret would claim another
+/// passkey's wrapped key.
 public func deriveRemovalSecret(
     profile: PasskeyKeyProfile,
     prfOutput: Data,
     wrapped: WrappedKey
 ) throws -> Data {
-    try KeyWrappingCrypto.removalSecret(profile: profile, prfOutput: prfOutput, wrapped: wrapped)
+    try KeyWrappingCrypto.checkedRemovalSecret(profile: profile, prfOutput: prfOutput, wrapped: wrapped)
 }
 
 /// The lowercase hex SHA-256 of a removal secret, which a server stores
@@ -175,6 +178,20 @@ enum KeyWrappingCrypto {
         }
     }
 
+    /// The removal secret of `wrapped` for `prfOutput`, once it opens
+    /// `wrapped`.
+    static func checkedRemovalSecret(
+        profile: PasskeyKeyProfile,
+        prfOutput: Data,
+        wrapped: WrappedKey
+    ) throws -> Data {
+        var key = try unwrap(profile: profile, prfOutput: prfOutput, wrapped: wrapped)
+        key.resetBytes(in: key.indices)
+        return try removalSecret(profile: profile, prfOutput: prfOutput, wrapped: wrapped)
+    }
+
+    /// The removal secret of `wrapped` for `prfOutput`, which is known to
+    /// open it, as a manager's ceremony has just opened it.
     static func removalSecret(
         profile: PasskeyKeyProfile,
         prfOutput: Data,

@@ -197,17 +197,22 @@ describe("removal secret", () => {
     }
   });
 
-  it("refuses PRF output of the wrong length and a wrapped key of another profile", async () => {
-    const wrapped = wrappedFromFixture(javascriptVector);
-    await expect(
-      deriveRemovalSecret(profile, new Uint8Array(31), wrapped),
-    ).rejects.toMatchObject({ category: "invalid_input" });
-    await expect(
-      deriveRemovalSecret(
-        profileFromFixture(fixtures.negative.profileMismatch),
-        hexToBytes(javascriptVector.prfOutputHex),
-        wrapped,
-      ),
-    ).rejects.toMatchObject({ category: "invalid_input" });
+  it("refuses PRF output of the wrong length or that does not open the wrapped key, and another profile", async () => {
+    for (const vector of Object.values(fixtures.vectors)) {
+      const wrapped = wrappedFromFixture(vector);
+      await expect(
+        deriveRemovalSecret(wrapped.profile, hexToBytes(fixtures.negative.shortPrfOutputHex), wrapped),
+      ).rejects.toMatchObject({ category: "invalid_input" });
+      await expect(
+        deriveRemovalSecret(
+          profileFromFixture(fixtures.negative.profileMismatch),
+          hexToBytes(vector.prfOutputHex),
+          wrapped,
+        ),
+      ).rejects.toMatchObject({ category: "invalid_input" });
+      await expect(
+        deriveRemovalSecret(wrapped.profile, hexToBytes(fixtures.negative.nonOpeningPrfOutputHex), wrapped),
+      ).rejects.toMatchObject({ category: "operation_failed", operation: "deriveRemovalSecret" });
+    }
   });
 });

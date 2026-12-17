@@ -125,7 +125,10 @@ device it syncs to.
   bytes: HKDF-SHA-256 of the PRF output, with the wrapped key's IV as salt and
   the info `tinfoil-passkey-kit-removal-v1`. The distinct info keeps it
   independent of the key-encryption key, and the salt gives each wrapped key
-  its own secret, so a secret seen once removes only its own wrapped key.
+  its own secret, so a secret seen once removes only its own wrapped key. It
+  first opens the wrapped key with the PRF output, and refuses output that does
+  not open it with `operation_failed`, since that output's secret would claim
+  another passkey's wrapped key.
 - `removalVerifierHex(removalSecret)` returns the lowercase hex SHA-256 of the
   secret. The server stores it with the wrapped key and deletes the wrapped key
   only for a secret whose SHA-256 matches.

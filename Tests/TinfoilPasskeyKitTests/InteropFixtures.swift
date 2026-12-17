@@ -52,6 +52,8 @@ struct InteropFixtures: Decodable {
         let profileMismatch: Profile
         let tamperedWrappedKeyHex: String
         let malformedFields: [MalformedField]
+        let shortPrfOutputHex: String
+        let nonOpeningPrfOutputHex: String
     }
 
     let vectors: [String: Vector]

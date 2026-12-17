@@ -219,6 +219,8 @@ export async function unwrapKey(
  * the wrapped key's IV, under an info of its own: it reveals nothing about
  * the key-encryption key, and each wrapped key has its own. Send it only
  * to remove that wrapped key; store `removalVerifierHex` of it instead.
+ * PRF output that does not open `wrapped` is refused with
+ * `operation_failed`: its secret would claim another passkey's wrapped key.
  */
 export async function deriveRemovalSecret(
   profile: PasskeyKeyProfile,
@@ -227,9 +229,20 @@ export async function deriveRemovalSecret(
 ): Promise<Uint8Array> {
   const validatedProfile = copyAndValidateProfile(profile);
   validateWrappedKey(wrapped, validatedProfile);
-  if (!(prfOutput instanceof Uint8Array) || prfOutput.length !== PRF_OUTPUT_BYTES) {
-    throw invalidInput(`PRF output must be exactly ${PRF_OUTPUT_BYTES} bytes`);
-  }
+  validatePrfOutput(prfOutput);
+  (await unwrapKey(validatedProfile, prfOutput, wrapped, "deriveRemovalSecret")).fill(0);
+  return deriveOpenedRemovalSecret(prfOutput, wrapped);
+}
+
+/**
+ * `deriveRemovalSecret` for a wrapped key `prfOutput` is known to open, as a
+ * manager's ceremony has just opened it, without opening it again.
+ */
+export async function deriveOpenedRemovalSecret(
+  prfOutput: Uint8Array,
+  wrapped: WrappedKey,
+): Promise<Uint8Array> {
+  validatePrfOutput(prfOutput);
   try {
     const ikm = await crypto.subtle.importKey("raw", prfOutput.slice(), "HKDF", false, [
       "deriveBits",
@@ -247,6 +260,12 @@ export async function deriveRemovalSecret(
     return new Uint8Array(secret);
   } catch (cause) {
     throw operationFailed("failed to derive removal secret", cause);
+  }
+}
+
+function validatePrfOutput(prfOutput: Uint8Array): void {
+  if (!(prfOutput instanceof Uint8Array) || prfOutput.length !== PRF_OUTPUT_BYTES) {
+    throw invalidInput(`PRF output must be exactly ${PRF_OUTPUT_BYTES} bytes`);
   }
 }
 

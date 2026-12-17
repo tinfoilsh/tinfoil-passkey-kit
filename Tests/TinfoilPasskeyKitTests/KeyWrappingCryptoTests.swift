@@ -120,17 +120,25 @@ final class KeyWrappingCryptoTests: XCTestCase {
         }
     }
 
-    func testRemovalSecretRefusesShortPRFOutputAndAnotherProfile() throws {
+    func testRemovalSecretRefusesShortOrNonOpeningPRFOutputAndAnotherProfile() throws {
         let fixtures = try InteropFixtures.load()
-        let vector = try fixtureVector(named: "javascriptWrapped")
-        let wrapped = try vector.wrappedKey.value()
-        let prfOutput = try ByteCodec.hexDecode(vector.prfOutputHex)
-        for (profile, output) in [
-            (wrapped.profile, Data(count: 31)),
-            (try fixtures.negative.profileMismatch.value(), prfOutput),
-        ] {
-            XCTAssertThrowsError(try deriveRemovalSecret(profile: profile, prfOutput: output, wrapped: wrapped)) { error in
-                guard case PasskeyKeyError.invalidInput = error else {
+        let shortOutput = try ByteCodec.hexDecode(fixtures.negative.shortPrfOutputHex)
+        let nonOpeningOutput = try ByteCodec.hexDecode(fixtures.negative.nonOpeningPrfOutputHex)
+        for (name, vector) in fixtures.vectors {
+            let wrapped = try vector.wrappedKey.value()
+            let prfOutput = try ByteCodec.hexDecode(vector.prfOutputHex)
+            for (profile, output) in [
+                (wrapped.profile, shortOutput),
+                (try fixtures.negative.profileMismatch.value(), prfOutput),
+            ] {
+                XCTAssertThrowsError(try deriveRemovalSecret(profile: profile, prfOutput: output, wrapped: wrapped), name) { error in
+                    guard case PasskeyKeyError.invalidInput = error else {
+                        return XCTFail("Unexpected error: \(error)")
+                    }
+                }
+            }
+            XCTAssertThrowsError(try deriveRemovalSecret(profile: wrapped.profile, prfOutput: nonOpeningOutput, wrapped: wrapped), name) { error in
+                guard case PasskeyKeyError.operationFailed = error else {
                     return XCTFail("Unexpected error: \(error)")
                 }
             }

@@ -44,6 +44,10 @@ internal object InteropFixtures {
 
     val tamperedWrappedKeyHex: String = negative["tamperedWrappedKeyHex"].asString
 
+    val shortPrfOutput: ByteArray = negative.hex("shortPrfOutputHex")
+
+    val nonOpeningPrfOutput: ByteArray = negative.hex("nonOpeningPrfOutputHex")
+
     val malformedFields: List<MalformedField> =
         negative.getAsJsonArray("malformedFields").map {
             MalformedField(it.asJsonObject["field"].asString, it.asJsonObject["value"].asString)

@@ -17,10 +17,20 @@ class RemovalProofTest {
     }
 
     @Test
-    fun aWrappedKeyOfAnotherProfileIsRefused() {
-        val vector = InteropFixtures.vector("javascriptWrapped")
+    fun shortPrfOutputAndAWrappedKeyOfAnotherProfileAreRefused() {
+        assertInvalid { PrfOutput(InteropFixtures.shortPrfOutput) }
+        for (vector in InteropFixtures.vectors) {
+            assertInvalid { deriveRemovalSecret(InteropFixtures.profileMismatch, PrfOutput(vector.prfOutput), vector.wrappedKey) }
+        }
+    }
 
-        assertInvalid { deriveRemovalSecret(InteropFixtures.profileMismatch, PrfOutput(vector.prfOutput), vector.wrappedKey) }
+    @Test
+    fun prfOutputThatDoesNotOpenTheWrappedKeyIsRefused() {
+        for (vector in InteropFixtures.vectors) {
+            assertRefused(PasskeyKeyErrorCategory.OPERATION_FAILED) {
+                deriveRemovalSecret(vector.wrappedKey.profile, PrfOutput(InteropFixtures.nonOpeningPrfOutput), vector.wrappedKey)
+            }
+        }
     }
 
     @Test

@@ -16,14 +16,16 @@ private val REMOVAL_SECRET_INFO = "tinfoil-passkey-kit-removal-v1".encodeToByteA
  * that wrapped key; store [removalVerifierHex] of it instead.
  *
  * @throws PasskeyKeyException [PasskeyKeyErrorCategory.INVALID_INPUT] if
- * [wrapped] was made with another profile or the PRF output was erased.
+ * [wrapped] was made with another profile or the PRF output was erased, or
+ * [PasskeyKeyErrorCategory.OPERATION_FAILED] if the PRF output does not open
+ * [wrapped]: its secret would claim another passkey's wrapped key.
  */
 public fun deriveRemovalSecret(
     profile: PasskeyKeyProfile,
     prfOutput: PrfOutput,
     wrapped: WrappedKey,
 ): RemovalSecret {
-    if (wrapped.profile != profile) throw invalidInput("wrapped key profile mismatch")
+    unwrapKey(profile, prfOutput, wrapped).erase()
     val inputKey = prfOutput.secret.copy()
     val derived = ByteArray(SECRET_BYTES)
     try {
