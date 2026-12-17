@@ -8,13 +8,14 @@ on:
 permissions: {}
 
 jobs:
-  release:
+  # The tag is checked before anything is built from it: JitPack keeps its
+  # first build of a tag, so one on the wrong commit would take the version
+  # there for good.
+  validate:
     if: github.ref_type == 'tag'
-    needs: kotlin
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      id-token: write
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -27,7 +28,6 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-          registry-url: "https://registry.npmjs.org"
 
       - name: Validate release tag
         run: |
@@ -50,6 +50,25 @@ jobs:
           NODE
           git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
 
+  # Tests and packs the npm package in a job that cannot publish, so no
+  # dependency's code runs where a publish token can be minted.
+  build:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
       - name: Install dependencies
         run: npm ci
 
@@ -62,19 +81,52 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Pack
+        run: |
+          npm pack
+          mv tinfoilsh-passkey-kit-*.tgz package.tgz
+
+      - name: Keep the package for the release job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: package.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  # Publishes the packed package as built, with no checkout and no install.
+  release:
+    needs: [kotlin, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+
+      - name: Set up Node.js
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+          registry-url: "https://registry.npmjs.org"
+
       - name: Publish to npm
-        run: npm publish --access public --provenance
+        run: npm publish ./package.tgz --access public --provenance --ignore-scripts
 
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes
 
   # JitPack builds the Kotlin library from the tag on request. Its jar must be
   # the one this commit builds, so that a checksum pinned by a consumer names
   # bytes the repository produces.
   kotlin:
-    if: github.ref_type == 'tag'
+    needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
