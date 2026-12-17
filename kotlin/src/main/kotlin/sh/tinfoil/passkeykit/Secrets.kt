@@ -60,8 +60,8 @@ public class KeyMaterial(
 }
 
 /**
- * The secret that proves its holder has the passkey a [WrappedKey] was wrapped
- * under, from [deriveRemovalSecret]. Never logged or printed; send it only to
+ * The secret that proves its holder knows the PRF output of the passkey a
+ * [WrappedKey] was wrapped under, from [deriveRemovalSecret]. Never logged or printed; send it only to
  * remove that wrapped key, and [erase] it once it is no longer needed.
  */
 public class RemovalSecret(

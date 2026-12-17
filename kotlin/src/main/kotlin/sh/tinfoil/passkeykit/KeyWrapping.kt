@@ -112,7 +112,7 @@ private fun wrappingKey(
  * a checked [GeneralSecurityException], or the [ProviderException] a provider
  * throws for an internal failure.
  */
-private inline fun <T> failingAs(
+internal inline fun <T> failingAs(
     message: String,
     block: () -> T,
 ): T =

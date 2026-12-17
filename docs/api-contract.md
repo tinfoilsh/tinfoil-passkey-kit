@@ -116,8 +116,9 @@ devices; `recover` does not require platform attachment. See the [support matrix
 ## Removal proof
 
 A server that keeps wrapped keys for several devices can delete one only when
-the caller proves it has that wrapped key's passkey, so no device removes a
-wrapped key another device relies on.
+the caller proves it knows the PRF output of that wrapped key's passkey, as a
+ceremony with the passkey or a cache of its output gives, so no device removes
+a wrapped key another device relies on.
 
 - `deriveRemovalSecret(profile, prfOutput, wrappedKey)` returns 32 secret
   bytes: HKDF-SHA-256 of the PRF output, with the wrapped key's IV as salt and

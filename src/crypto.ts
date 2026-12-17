@@ -213,8 +213,8 @@ export async function unwrapKey(
 }
 
 /**
- * Derives the secret that proves its holder has the passkey `wrapped` was
- * wrapped under, for a server that deletes a wrapped key only on that
+ * Derives the secret that proves its holder knows the PRF output of the
+ * passkey `wrapped` was wrapped under, for a server that deletes a wrapped key only on that
  * proof. It is HKDF-SHA-256 of the raw WebAuthn PRF output, salted with
  * the wrapped key's IV, under an info of its own: it reveals nothing about
  * the key-encryption key, and each wrapped key has its own. Send it only

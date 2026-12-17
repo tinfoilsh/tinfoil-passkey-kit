@@ -8,8 +8,8 @@ import java.security.MessageDigest
 private val REMOVAL_SECRET_INFO = "tinfoil-passkey-kit-removal-v1".encodeToByteArray()
 
 /**
- * Derives the secret that proves its holder has the passkey [wrapped] was
- * wrapped under, for a server that deletes a wrapped key only on that proof.
+ * Derives the secret that proves its holder knows the PRF output of the
+ * passkey [wrapped] was wrapped under, for a server that deletes a wrapped key only on that proof.
  * It is HKDF-SHA-256 of the raw WebAuthn PRF output, salted with the wrapped
  * key's IV, under an info of its own: it reveals nothing about the
  * key-encryption key, and each wrapped key has its own. Send it only to remove
@@ -43,12 +43,13 @@ public fun deriveRemovalSecret(
  * secret.
  *
  * @throws PasskeyKeyException [PasskeyKeyErrorCategory.INVALID_INPUT] if the
- * secret was erased.
+ * secret was erased, or [PasskeyKeyErrorCategory.OPERATION_FAILED] if hashing
+ * fails.
  */
 public fun removalVerifierHex(removalSecret: RemovalSecret): String {
     val bytes = removalSecret.secret.copy()
     try {
-        return ByteCodec.hexEncode(MessageDigest.getInstance("SHA-256").digest(bytes))
+        return ByteCodec.hexEncode(failingAs("failed to derive removal verifier") { MessageDigest.getInstance("SHA-256").digest(bytes) })
     } finally {
         bytes.fill(0)
     }
