@@ -1,6 +1,6 @@
 import {
   copyAndValidateProfile,
-  deriveRemovalSecret,
+  deriveOpenedRemovalSecret,
   profilesEqual,
   removalVerifierHex,
   unwrapKey,
@@ -92,7 +92,7 @@ function copyUser(user: PasskeyUser): PasskeyUser {
 }
 
 async function removalVerifierOf(wrapped: WrappedKey, prfOutput: Uint8Array): Promise<string> {
-  return removalVerifierHex(await deriveRemovalSecret(wrapped.profile, prfOutput, wrapped));
+  return removalVerifierHex(await deriveOpenedRemovalSecret(prfOutput, wrapped));
 }
 
 function copyCredentialIds(
