@@ -92,7 +92,8 @@ jobs:
           name: npm-package
           path: package.tgz
           if-no-files-found: error
-          retention-days: 1
+          # Long enough for a rerun of a failed release job to find it.
+          retention-days: 7
 
   # Publishes the packed package as built, with no checkout and no install.
   release:
@@ -113,6 +114,14 @@ jobs:
           node-version: "24"
           package-manager-cache: false
           registry-url: "https://registry.npmjs.org"
+
+      - name: Check the package is the tagged version
+        run: |
+          version=$(tar -xOzf package.tgz package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::the package is version $version, not $GITHUB_REF_NAME"
+            exit 1
+          fi
 
       - name: Publish to npm
         run: npm publish ./package.tgz --access public --provenance --ignore-scripts
