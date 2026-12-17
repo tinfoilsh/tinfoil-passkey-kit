@@ -11,8 +11,8 @@ errors, with no manager, ceremony, capability, or storage. Non-secret bytes are 
 PRF output, keys, and removal secrets are `PrfOutput`, `KeyMaterial`, and
 `RemovalSecret`, which copy their 32 bytes, never print them, and can be erased; an erased one is refused and
 equals only itself. Kotlin values check their inputs when they are constructed:
-an invalid `PasskeyKeyProfile`, `WrappedKey`, `PrfOutput`, or `KeyMaterial`
-cannot exist, so the refusals of malformed input below happen at construction,
+an invalid `PasskeyKeyProfile`, `WrappedKey`, `PrfOutput`, `KeyMaterial`, or
+`RemovalSecret` cannot exist, so the refusals of malformed input below happen at construction,
 with the same categories. A profile mismatch, an erased secret, and an
 authenticated-decryption failure are refused when the value is used.
 
