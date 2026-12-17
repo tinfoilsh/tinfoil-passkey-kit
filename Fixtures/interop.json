@@ -35,6 +35,24 @@
       "removalSecretHex": "21eba105e97996364db4e5044452db2e9a88156b8f1e5167a4fc9e9810c6fd2d",
       "removalVerifierHex": "aa1fc5cf4557cd04290354f808fac21805bf09a351302b5ae4bad5a207275e4d",
       "canonicalRecord": "{\"version\":1,\"profile\":{\"version\":1,\"relyingPartyId\":\"example.com\",\"prfSalt\":\"dGVzdC1wcmY\",\"hkdfInfo\":\"dGVzdC1rZWs\"},\"credentialId\":\"AQID\",\"kekIvHex\":\"000102030405060708090a0b\",\"wrappedKeyHex\":\"a5dd0ee7cbbc212ee1b0ed30d56b7448509eb265f2fb0f92f720b330d7da970291b62781a5fdaeb7fc1a23a3d12a3ceb\"}"
+    },
+    "sameOutputOtherIv": {
+      "wrappedKey": {
+        "profile": {
+          "version": 1,
+          "relyingPartyId": "example.com",
+          "prfSaltHex": "74696e666f696c2d636861742d6b65792d656e6372797074696f6e",
+          "hkdfInfoHex": "74696e666f696c2d636861742d6b656b2d7631"
+        },
+        "credentialId": "AQID",
+        "kekIvHex": "0c0b0a090807060504030201",
+        "wrappedKeyHex": "729be4b6c81669cedf8559c8cbeae76df7fd015970beb916f587b2cbc2ce419a632a03daea63271976004b38c87f298b"
+      },
+      "prfOutputHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "keyHex": "fffefdfcfbfaf9f8f7f6f5f4f3f2f1f0efeeedecebeae9e8e7e6e5e4e3e2e1e0",
+      "removalSecretHex": "f990fb950fb2993b859d2fa60a2db52a880af26b75f74547e33548c427f88b1e",
+      "removalVerifierHex": "6b6677465c5fc3ea54cdfc980097e52e3b01a08622d09247a005a30bda9a8f0c",
+      "canonicalRecord": "{\"version\":1,\"profile\":{\"version\":1,\"relyingPartyId\":\"example.com\",\"prfSalt\":\"dGluZm9pbC1jaGF0LWtleS1lbmNyeXB0aW9u\",\"hkdfInfo\":\"dGluZm9pbC1jaGF0LWtlay12MQ\"},\"credentialId\":\"AQID\",\"kekIvHex\":\"0c0b0a090807060504030201\",\"wrappedKeyHex\":\"729be4b6c81669cedf8559c8cbeae76df7fd015970beb916f587b2cbc2ce419a632a03daea63271976004b38c87f298b\"}"
     }
   },
   "negative": {
@@ -53,6 +71,8 @@
       { "field": "credentialId", "value": "AB" },
       { "field": "kekIvHex", "value": "0102030405060708090A0B0C" },
       { "field": "wrappedKeyHex", "value": "00" }
-    ]
+    ],
+    "shortPrfOutputHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e",
+    "nonOpeningPrfOutputHex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
   }
 }
