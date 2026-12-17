@@ -236,8 +236,12 @@ export async function deriveRemovalSecret(
   // whatever the caller changes while the key is opened.
   const output = prfOutput.slice();
   const opened = { ...wrapped, profile: validatedProfile };
-  (await unwrapKey(validatedProfile, output, opened, "deriveRemovalSecret")).fill(0);
-  return deriveOpenedRemovalSecret(output, opened);
+  try {
+    (await unwrapKey(validatedProfile, output, opened, "deriveRemovalSecret")).fill(0);
+    return await deriveOpenedRemovalSecret(output, opened);
+  } finally {
+    output.fill(0);
+  }
 }
 
 /**
