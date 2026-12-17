@@ -42,6 +42,21 @@ export interface CreatedWrappedKey {
   credentialId: string;
   wrappedKey: WrappedKey;
   authenticatorAttachment: PasskeyAttachment | null;
+  /** `removalVerifierHex` of the wrapped key's removal secret, for the server that stores it. */
+  removalVerifierHex: string;
+  /**
+   * The authenticator's AAGUID as a lowercase UUID, which names the password
+   * manager that holds the passkey, or `null` when the browser or
+   * authenticator does not disclose it. Reported by the authenticator and
+   * unverified: for display only.
+   */
+  aaguid: string | null;
+  /**
+   * The transports the registration reports, such as `internal`, `hybrid`, or
+   * `usb`, as `getTransports()` gives them, or an empty list where the
+   * browser does not report them.
+   */
+  transports: string[];
 }
 
 export interface RecoverKeyInput {
@@ -82,11 +97,27 @@ export interface UnwrapKeyWithPRFResultInput {
 export interface RecoveredKey {
   credentialId: string;
   key: Uint8Array;
+  /** The wrapped key that gave the key back, of the wrapped keys for `credentialId`. */
+  wrappedKey: WrappedKey;
   authenticatorAttachment: PasskeyAttachment | null;
+  /** `removalVerifierHex` of the removal secret of the wrapped key that gave the key back. */
+  removalVerifierHex: string;
+}
+
+export interface RewrappedKey {
+  wrappedKey: WrappedKey;
+  /** `removalVerifierHex` of the new wrapped key's removal secret, for the server that stores it. */
+  removalVerifierHex: string;
 }
 
 export interface RewrapKeyInput {
   key: Uint8Array;
+  /**
+   * Credential IDs the caller knows to be security keys, whose output is the
+   * same on every device: a result cached from a `cross-platform` ceremony
+   * with one of them wraps too. None by default.
+   */
+  allowCrossPlatformCredentialIds?: string[];
 }
 
 export interface PasskeyKeyManagerConfig {
@@ -107,7 +138,7 @@ export interface PasskeyKeyManager {
   wrapKeyWithPRFResult(input: WrapKeyWithPRFResultInput): Promise<WrappedKey>;
   unwrapKeyWithPRFResult(input: UnwrapKeyWithPRFResultInput): Promise<Uint8Array>;
   recoverKeyFromCache(input: RecoverKeyInput): Promise<RecoveredKey | null>;
-  rewrapKeyFromCache(input: RewrapKeyInput): Promise<WrappedKey | null>;
+  rewrapKeyFromCache(input: RewrapKeyInput): Promise<RewrappedKey | null>;
   clearLocalState(): void;
   cancelActiveCeremony(): void;
 }

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bufferSourceToArrayBuffer, bytesToBase64Url } from "../../src/codec.js";
+import { deriveRemovalSecret, removalVerifierHex, wrapKey } from "../../src/crypto.js";
 import { createPasskeyKeyManager } from "../../src/kit.js";
 import {
   createInsecureBrowserLocalStoragePasskeyKeyStorage,
@@ -87,8 +88,144 @@ describe("contract flows", () => {
     expect(recovered).toEqual({
       credentialId: created.credentialId,
       key,
+      wrappedKey: created.wrappedKey,
       authenticatorAttachment: "cross-platform",
+      removalVerifierHex: created.removalVerifierHex,
     });
+  });
+
+  it("reports the verifier of the removal secret of the wrapped key it made", async () => {
+    const { created } = await createFixture();
+    const secret = await deriveRemovalSecret(
+      profile,
+      new Uint8Array(32).fill(3),
+      created.wrappedKey,
+    );
+    expect(created.removalVerifierHex).toBe(await removalVerifierHex(secret));
+  });
+
+  it("reports the AAGUID and transports a registration discloses, and none otherwise", async () => {
+    const userPresentVerified = 0x05;
+    const attestedCredential = 0x40;
+    const disclosed = [
+      0xea, 0x9b, 0x8d, 0x66, 0x4d, 0x01, 0x1d, 0x21,
+      0x3c, 0xe4, 0xb6, 0xb4, 0x8c, 0xb5, 0x75, 0xd4,
+    ];
+    const registration = (flags: number, aaguid: number[], transports?: string[]) => ({
+      ...credential({ prf: new Uint8Array(32) }),
+      response: {
+        getAuthenticatorData: () => {
+          const data = new Uint8Array(37 + 16 + 2);
+          data[32] = flags;
+          data.set(aaguid, 37);
+          return data.buffer;
+        },
+        ...(transports ? { getTransports: () => transports } : {}),
+      },
+    });
+    const create = vi
+      .fn()
+      .mockResolvedValueOnce(registration(userPresentVerified | attestedCredential, disclosed, ["usb", "nfc"]))
+      .mockResolvedValueOnce(registration(userPresentVerified | attestedCredential, new Array(16).fill(0)))
+      .mockResolvedValueOnce(registration(userPresentVerified, disclosed));
+    installCredentials({ create } as Partial<CredentialsContainer>);
+    const manager = createManager();
+
+    const created = [];
+    for (let index = 0; index < 3; index++) {
+      const { aaguid, transports } = await manager.createAndWrapKey({ user, key: new Uint8Array(32) });
+      created.push({ aaguid, transports });
+    }
+
+    expect(created).toEqual([
+      { aaguid: "ea9b8d66-4d01-1d21-3ce4-b6b48cb575d4", transports: ["usb", "nfc"] },
+      { aaguid: null, transports: [] },
+      { aaguid: null, transports: [] },
+    ]);
+  });
+
+  it("rewraps from the cache only output from a passkey on this device", async () => {
+    const { created, manager, storage } = await createFixture();
+    expect(storage.loadCachedPRFResult()?.authenticatorAttachment).toBe("platform");
+    await expect(
+      manager.rewrapKeyFromCache({ key: new Uint8Array(32) }),
+    ).resolves.toMatchObject({ wrappedKey: { credentialId: created.credentialId } });
+
+    await manager.recoverKey({ wrappedKeys: [created.wrappedKey] });
+
+    await expect(manager.rewrapKeyFromCache({ key: new Uint8Array(32) })).resolves.toBeNull();
+    await expect(
+      manager.recoverKeyFromCache({ wrappedKeys: [created.wrappedKey] }),
+    ).resolves.toMatchObject({ authenticatorAttachment: "cross-platform" });
+  });
+
+  it("rewraps from another device's output only for a credential the caller says is a security key", async () => {
+    const { created, manager, storage } = await createFixture();
+    await manager.recoverKey({ wrappedKeys: [created.wrappedKey] });
+    expect(storage.loadCachedPRFResult()?.authenticatorAttachment).toBe("cross-platform");
+    const key = new Uint8Array(32).fill(7);
+
+    await expect(
+      manager.rewrapKeyFromCache({ key, allowCrossPlatformCredentialIds: ["BAUG"] }),
+    ).resolves.toBeNull();
+    const rewrapped = await manager.rewrapKeyFromCache({
+      key,
+      allowCrossPlatformCredentialIds: ["BAUG", created.credentialId],
+    });
+    expect(rewrapped?.wrappedKey.credentialId).toBe(created.credentialId);
+    await expect(
+      manager.recoverKeyFromCache({ wrappedKeys: [rewrapped!.wrappedKey] }),
+    ).resolves.toMatchObject({ key, removalVerifierHex: rewrapped!.removalVerifierHex });
+    for (const malformed of ["AQID=", "A".repeat(1366)]) {
+      await expect(
+        manager.rewrapKeyFromCache({ key, allowCrossPlatformCredentialIds: [malformed] }),
+      ).rejects.toMatchObject({ category: "invalid_input", operation: "rewrapKeyFromCache" });
+    }
+  });
+
+  it("reports which of several wrapped keys for the credential opened, with its verifier", async () => {
+    const key = new Uint8Array(32).fill(4);
+    const output = new Uint8Array(32).fill(6);
+    const other = await wrapKey(profile, "BAUG", new Uint8Array(32).fill(7), key);
+    const stale = await wrapKey(profile, "AQID", new Uint8Array(32).fill(5), key);
+    const current = await wrapKey(profile, "AQID", output, key);
+    installCredentials({
+      get: vi.fn(async () => credential({ rawId: new Uint8Array([1, 2, 3]), prf: output })),
+    });
+    const manager = createManager({ storage: createMemoryPasskeyKeyStorage() });
+    const opened = {
+      credentialId: "AQID",
+      key,
+      wrappedKey: current,
+      removalVerifierHex: await removalVerifierHex(await deriveRemovalSecret(profile, output, current)),
+    };
+
+    await expect(manager.recoverKey({ wrappedKeys: [other, stale, current] })).resolves.toMatchObject(opened);
+    await expect(
+      manager.recoverKeyFromCache({ wrappedKeys: [other, stale, current] }),
+    ).resolves.toMatchObject(opened);
+  });
+
+  it("never rewraps with a cached result of unknown attachment", async () => {
+    const { created, manager, storage } = await createFixture();
+    const cached = storage.loadCachedPRFResult()!;
+    storage.saveCachedPRFResult({
+      profile: cached.profile,
+      credentialId: cached.credentialId,
+      prfOutput: cached.prfOutput,
+      authenticatorAttachment: null,
+    });
+
+    await expect(manager.rewrapKeyFromCache({ key: new Uint8Array(32) })).resolves.toBeNull();
+    await expect(
+      manager.rewrapKeyFromCache({
+        key: new Uint8Array(32),
+        allowCrossPlatformCredentialIds: [cached.credentialId],
+      }),
+    ).resolves.toBeNull();
+    await expect(
+      manager.recoverKeyFromCache({ wrappedKeys: [created.wrappedKey] }),
+    ).resolves.toMatchObject({ authenticatorAttachment: null });
   });
 
   it("uses profile RP fields and snapshots profile and user bytes", async () => {
@@ -164,7 +301,7 @@ describe("contract flows", () => {
     const rewrapped = await manager.rewrapKeyFromCache({
       key: new Uint8Array(32),
     });
-    expect(rewrapped?.credentialId).toBe("Ag");
+    expect(rewrapped?.wrappedKey.credentialId).toBe("Ag");
   });
 
   it("rejects the latest cached credential from another profile", async () => {
@@ -197,7 +334,7 @@ describe("contract flows", () => {
     ).resolves.toBeNull();
     await expect(
       secondManager.rewrapKeyFromCache({ key: new Uint8Array(32) }),
-    ).resolves.toMatchObject({ credentialId: "Ag" });
+    ).resolves.toMatchObject({ wrappedKey: { credentialId: "Ag" } });
     await expect(
       secondManager.recoverKey({ wrappedKeys: [first.wrappedKey] }),
     ).rejects.toMatchObject({ category: "invalid_input" });
@@ -215,6 +352,7 @@ describe("contract flows", () => {
           profile: otherProfile,
           credentialId: "AQ",
           prfOutput: new Uint8Array(32),
+          authenticatorAttachment: null,
         }),
         saveCachedPRFResult: () => {},
         loadLocalCredentialId: () => null,
@@ -238,13 +376,17 @@ describe("contract flows", () => {
       },
       credentialId: "AQ",
       prfOutput: new Uint8Array(32).fill(7),
+      authenticatorAttachment: "platform" as const,
     };
     first.saveCachedPRFResult(cached);
     first.saveLocalCredentialId("AQ");
     cached.profile.prfSalt[0] = 0;
     cached.prfOutput[0] = 0;
 
-    expect(first.loadCachedPRFResult()).toMatchObject({ credentialId: "AQ" });
+    expect(first.loadCachedPRFResult()).toMatchObject({
+      credentialId: "AQ",
+      authenticatorAttachment: "platform",
+    });
     expect(first.loadCachedPRFResult()?.prfOutput[0]).toBe(7);
     expect(first.loadLocalCredentialId()).toBe("AQ");
     expect(second.loadCachedPRFResult()).toBeNull();
@@ -259,6 +401,7 @@ describe("contract flows", () => {
       profile,
       credentialId: "AQ",
       prfOutput: new Uint8Array(32),
+      authenticatorAttachment: null,
     };
 
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {

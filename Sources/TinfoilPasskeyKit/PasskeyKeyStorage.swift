@@ -5,11 +5,20 @@ public struct CachedPRFResult: Codable, Equatable, Sendable {
     public let profile: PasskeyKeyProfile
     public let credentialId: String
     public let prfOutput: Data
+    /// The attachment of the ceremony that produced the output; nil, as in a
+    /// result cached before it was recorded, counts as unknown.
+    public let authenticatorAttachment: PasskeyAttachment?
 
-    public init(profile: PasskeyKeyProfile, credentialId: String, prfOutput: Data) {
+    public init(
+        profile: PasskeyKeyProfile,
+        credentialId: String,
+        prfOutput: Data,
+        authenticatorAttachment: PasskeyAttachment? = nil
+    ) {
         self.profile = profile
         self.credentialId = credentialId
         self.prfOutput = prfOutput
+        self.authenticatorAttachment = authenticatorAttachment
     }
 }
 

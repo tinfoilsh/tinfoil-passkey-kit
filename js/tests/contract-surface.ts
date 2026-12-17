@@ -21,6 +21,7 @@ import type {
   RecoveredKey,
   RecoverKeyInput,
   RewrapKeyInput,
+  RewrappedKey,
   UnwrapKeyWithPRFResultInput,
   WrapKeyWithPRFResultInput,
   WrappedKey,
@@ -83,7 +84,9 @@ type RecoverInputFields = Assert<
     "wrappedKeys" | "preferredCredentialId" | "signal" | "interaction"
   >
 >;
-type RewrapInputFields = Assert<Equal<keyof RewrapKeyInput, "key">>;
+type RewrapInputFields = Assert<
+  Equal<keyof RewrapKeyInput, "key" | "allowCrossPlatformCredentialIds">
+>;
 type WrapWithPRFInputFields = Assert<
   Equal<
     keyof WrapKeyWithPRFResultInput,
@@ -105,7 +108,12 @@ type AttachmentValues = Assert<
 type CreatedWrappedKeyFields = Assert<
   Equal<
     keyof CreatedWrappedKey,
-    "credentialId" | "wrappedKey" | "authenticatorAttachment"
+    | "credentialId"
+    | "wrappedKey"
+    | "authenticatorAttachment"
+    | "removalVerifierHex"
+    | "aaguid"
+    | "transports"
   >
 >;
 type EvaluatedCredentialFields = Assert<
@@ -115,8 +123,12 @@ type EvaluatedCredentialFields = Assert<
   >
 >;
 type RecoveredKeyFields = Assert<
-  Equal<keyof RecoveredKey, "credentialId" | "key" | "authenticatorAttachment">
+  Equal<
+    keyof RecoveredKey,
+    "credentialId" | "key" | "wrappedKey" | "authenticatorAttachment" | "removalVerifierHex"
+  >
 >;
+type RewrappedKeyFields = Assert<Equal<keyof RewrappedKey, "wrappedKey" | "removalVerifierHex">>;
 type WrappedKeyRecordFields = Assert<
   Equal<
     keyof WrappedKeyRecord,

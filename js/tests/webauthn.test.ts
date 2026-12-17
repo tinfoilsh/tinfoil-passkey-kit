@@ -63,19 +63,27 @@ describe("WebAuthn PRF output", () => {
   it("recovers an existing buffer-backed key with a plain byte array", async () => {
     const { manager, storage } = createManager();
     installPrf(prf.slice().buffer);
-    const { wrappedKey } = await manager.createAndWrapKey({ user, key });
+    const { wrappedKey, removalVerifierHex } = await manager.createAndWrapKey({ user, key });
     manager.clearLocalState();
 
     installPrf(Array.from(prf));
     await expect(manager.recoverKey({ wrappedKeys: [wrappedKey] })).resolves.toEqual({
       credentialId: CREDENTIAL_ID,
       key,
+      wrappedKey,
       authenticatorAttachment: "platform",
+      removalVerifierHex,
     });
     expect(storage.loadCachedPRFResult()?.prfOutput).toEqual(prf);
     await expect(
       manager.recoverKeyFromCache({ wrappedKeys: [wrappedKey] }),
-    ).resolves.toEqual({ credentialId: CREDENTIAL_ID, key, authenticatorAttachment: null });
+    ).resolves.toEqual({
+      credentialId: CREDENTIAL_ID,
+      key,
+      wrappedKey,
+      authenticatorAttachment: "platform",
+      removalVerifierHex,
+    });
   });
 
   it.each([
@@ -84,7 +92,7 @@ describe("WebAuthn PRF output", () => {
   ])("enrolls with a plain byte array $label", async ({ followUp }) => {
     const { manager } = createManager();
     installPrf(Object.freeze(Array.from(prf)), followUp);
-    const { wrappedKey } = await manager.createAndWrapKey({ user, key });
+    const { wrappedKey, removalVerifierHex } = await manager.createAndWrapKey({ user, key });
 
     await expect(
       manager.unwrapKeyWithPRFResult({ wrappedKey, prfResult: { output: prf } }),
@@ -93,7 +101,9 @@ describe("WebAuthn PRF output", () => {
     await expect(manager.recoverKey({ wrappedKeys: [wrappedKey] })).resolves.toEqual({
       credentialId: CREDENTIAL_ID,
       key,
+      wrappedKey,
       authenticatorAttachment: "platform",
+      removalVerifierHex,
     });
   });
 

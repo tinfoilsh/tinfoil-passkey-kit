@@ -20,6 +20,11 @@ export interface InternalPrfResult {
   authenticatorAttachment: PasskeyAttachment | null;
 }
 
+export interface InternalCreatedResult extends InternalPrfResult {
+  aaguid: string | null;
+  transports: string[];
+}
+
 interface PrfExtensionResults {
   prf?: {
     enabled?: boolean;
@@ -44,6 +49,49 @@ function authenticatorAttachment(
   return attachment === "platform" || attachment === "cross-platform"
     ? attachment
     : null;
+}
+
+// Authenticator data: a 32-byte RP ID hash, a flags byte, a 4-byte sign
+// count, then, when the attested-credential flag is set, the AAGUID.
+const AUTHENTICATOR_DATA_FLAGS_OFFSET = 32;
+const ATTESTED_CREDENTIAL_FLAG = 0x40;
+const AAGUID_OFFSET = 37;
+const AAGUID_BYTES = 16;
+
+/** The AAGUID a registration reports, as a lowercase UUID, or null when it reports none. */
+function aaguidOf(credential: PublicKeyCredential): string | null {
+  const response = credential.response as Partial<AuthenticatorAttestationResponse> | undefined;
+  if (typeof response?.getAuthenticatorData !== "function") return null;
+  let data: Uint8Array;
+  try {
+    data = new Uint8Array(response.getAuthenticatorData());
+  } catch {
+    return null;
+  }
+  if (
+    data.length < AAGUID_OFFSET + AAGUID_BYTES ||
+    (data[AUTHENTICATOR_DATA_FLAGS_OFFSET] & ATTESTED_CREDENTIAL_FLAG) === 0
+  ) {
+    return null;
+  }
+  const aaguid = data.slice(AAGUID_OFFSET, AAGUID_OFFSET + AAGUID_BYTES);
+  if (aaguid.every((byte) => byte === 0)) return null;
+  const hex = Array.from(aaguid, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** The transports a registration reports, or none where the browser does not say. */
+function transportsOf(credential: PublicKeyCredential): string[] {
+  const response = credential.response as Partial<AuthenticatorAttestationResponse> | undefined;
+  if (typeof response?.getTransports !== "function") return [];
+  try {
+    const transports: unknown = response.getTransports();
+    return Array.isArray(transports)
+      ? transports.filter((transport): transport is string => typeof transport === "string")
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 function resultFromCredential(credential: PublicKeyCredential): InternalPrfResult {
@@ -92,7 +140,7 @@ export async function createPrfCredential(
   signal: AbortSignal,
   enrollmentAttachment: EnrollmentAttachment,
   excludeCredentialIds: string[],
-): Promise<InternalPrfResult> {
+): Promise<InternalCreatedResult> {
   if (!(user?.id instanceof Uint8Array) || user.id.length === 0) {
     throw invalidInput("user.id must be a non-empty Uint8Array");
   }
@@ -167,9 +215,10 @@ export async function createPrfCredential(
   if (!extension?.enabled) {
     throw new PasskeyKeyError("unsupported", "the authenticator does not support PRF");
   }
-  if (extension.results?.first) return resultFromCredential(credential);
+  const registration = { aaguid: aaguidOf(credential), transports: transportsOf(credential) };
+  if (extension.results?.first) return { ...resultFromCredential(credential), ...registration };
 
-  return evaluatePrfCredential(context, [credentialId(credential)], signal);
+  return { ...(await evaluatePrfCredential(context, [credentialId(credential)], signal)), ...registration };
 }
 
 export async function evaluatePrfCredential(

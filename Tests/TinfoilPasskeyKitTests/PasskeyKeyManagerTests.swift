@@ -32,7 +32,13 @@ final class PasskeyKeyManagerTests: XCTestCase {
         XCTAssertEqual(created.wrappedKey.profile, profile)
         XCTAssertEqual(
             recovered,
-            RecoveredKey(credentialId: "AQID", key: key, authenticatorAttachment: .crossPlatform)
+            RecoveredKey(
+                credentialId: "AQID",
+                key: key,
+                wrappedKey: created.wrappedKey,
+                authenticatorAttachment: .crossPlatform,
+                removalVerifierHex: created.removalVerifierHex
+            )
         )
         XCTAssertEqual(try storage.loadCachedPRFResult()?.profile, profile)
         guard case .create(_, let relyingPartyName, _, _) = driver.requests[0] else {
@@ -209,15 +215,80 @@ final class PasskeyKeyManagerTests: XCTestCase {
         )
 
         _ = try await manager.createAndWrapKey(user: user, key: key)
+        XCTAssertEqual(try manager.rewrapKeyFromCache(key: key)?.wrappedKey.credentialId, "AQ")
         let evaluated = try await manager.evaluateCredential(credentialIds: ["Ag"])
 
         XCTAssertEqual(evaluated.authenticatorAttachment, .crossPlatform)
         XCTAssertEqual(try storage.loadCachedPRFResult()?.credentialId, "Ag")
         XCTAssertEqual(try storage.loadLocalCredentialId(), "AQ")
-        let cached = try manager.recoverKeyFromCache(
-            wrappedKeys: [fixtureWrappedKey(credentialId: "Ag", prfOutput: Data(repeating: 4, count: 32))]
+        // Another device's output unlocks but never wraps.
+        XCTAssertNil(try manager.rewrapKeyFromCache(key: key))
+        // Unless the caller says the credential is a security key.
+        XCTAssertNil(try manager.rewrapKeyFromCache(key: key, allowCrossPlatformCredentialIds: ["AQ"]))
+        let rewrapped = try XCTUnwrap(try manager.rewrapKeyFromCache(key: key, allowCrossPlatformCredentialIds: ["AQ", "Ag"]))
+        XCTAssertEqual(rewrapped.wrappedKey.credentialId, "Ag")
+        let reopened = try XCTUnwrap(try manager.recoverKeyFromCache(wrappedKeys: [rewrapped.wrappedKey]))
+        XCTAssertEqual(reopened.key, key)
+        XCTAssertEqual(reopened.removalVerifierHex, rewrapped.removalVerifierHex)
+        XCTAssertThrowsError(try manager.rewrapKeyFromCache(key: key, allowCrossPlatformCredentialIds: ["Ag=="])) { error in
+            guard case PasskeyKeyError.invalidInput = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+        let roaming = fixtureWrappedKey(credentialId: "Ag", prfOutput: Data(repeating: 4, count: 32))
+        let cached = try manager.recoverKeyFromCache(wrappedKeys: [roaming])
+        XCTAssertEqual(cached, RecoveredKey(
+            credentialId: "Ag",
+            key: key,
+            wrappedKey: roaming,
+            authenticatorAttachment: .crossPlatform,
+            removalVerifierHex: try removalVerifierHex(removalSecret: deriveRemovalSecret(
+                profile: profile,
+                prfOutput: Data(repeating: 4, count: 32),
+                wrapped: roaming
+            ))
+        ))
+    }
+
+    /// A host may hold several wrapped keys for one credential: recovery
+    /// opens each in turn and reports the one that opened, with its verifier.
+    func testRecoveryReportsWhichWrappedKeyForTheCredentialOpened() async throws {
+        let output = Data(repeating: 6, count: 32)
+        let other = try wrapKey(profile: profile, credentialId: "BAUG", prfOutput: Data(repeating: 7, count: 32), key: key)
+        let stale = try wrapKey(profile: profile, credentialId: "AQID", prfOutput: Data(repeating: 5, count: 32), key: key)
+        let current = try wrapKey(profile: profile, credentialId: "AQID", prfOutput: output, key: key)
+        let manager = try makeManager(
+            driver: TestCeremonyDriver(behaviors: [.immediate(.success(result(prfOutput: output)))]),
+            storage: MemoryPasskeyKeyStorage()
         )
-        XCTAssertEqual(cached, RecoveredKey(credentialId: "Ag", key: key, authenticatorAttachment: nil))
+        let opened = RecoveredKey(
+            credentialId: "AQID",
+            key: key,
+            wrappedKey: current,
+            authenticatorAttachment: .platform,
+            removalVerifierHex: try removalVerifierHex(removalSecret: deriveRemovalSecret(
+                profile: profile,
+                prfOutput: output,
+                wrapped: current
+            ))
+        )
+
+        let recovered = try await manager.recoverKey(wrappedKeys: [other, stale, current])
+        XCTAssertEqual(recovered, opened)
+        XCTAssertEqual(try manager.recoverKeyFromCache(wrappedKeys: [other, stale, current]), opened)
+    }
+
+    func testAResultCachedWithoutItsAttachmentIsNeverRewrapped() async throws {
+        let storage = MemoryPasskeyKeyStorage()
+        let manager = try makeManager(driver: TestCeremonyDriver(), storage: storage)
+        try storage.saveCachedPRFResult(CachedPRFResult(
+            profile: profile,
+            credentialId: "AQ",
+            prfOutput: Data(repeating: 3, count: 32)
+        ))
+
+        XCTAssertNil(try manager.rewrapKeyFromCache(key: key))
+        XCTAssertNil(try manager.rewrapKeyFromCache(key: key, allowCrossPlatformCredentialIds: ["AQ"]))
     }
 
     func testPreferredCredentialAndImmediateModeReachDriver() async throws {
@@ -526,7 +597,17 @@ final class PasskeyKeyManagerTests: XCTestCase {
 
         XCTAssertEqual(
             recovered,
-            RecoveredKey(credentialId: "AQID", key: key, authenticatorAttachment: .platform)
+            RecoveredKey(
+                credentialId: "AQID",
+                key: key,
+                wrappedKey: valid,
+                authenticatorAttachment: .platform,
+                removalVerifierHex: try removalVerifierHex(removalSecret: deriveRemovalSecret(
+                    profile: profile,
+                    prfOutput: Data(repeating: 3, count: 32),
+                    wrapped: valid
+                ))
+            )
         )
         guard case .recover(_, let ids, _) = try XCTUnwrap(driver.requests.first) else {
             return XCTFail("Expected recovery request")

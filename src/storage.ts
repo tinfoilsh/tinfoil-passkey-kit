@@ -1,10 +1,16 @@
 import { base64ToBytes, bytesToBase64 } from "./codec.js";
-import type { PasskeyKeyProfile } from "./types.js";
+import type { PasskeyAttachment, PasskeyKeyProfile } from "./types.js";
 
 export interface CachedPRFResult {
   profile: PasskeyKeyProfile;
   credentialId: string;
   prfOutput: Uint8Array;
+  /**
+   * The attachment of the ceremony that produced the output, or `null` when
+   * unknown. Storage must keep it: output of unknown attachment never
+   * rewraps.
+   */
+  authenticatorAttachment: PasskeyAttachment | null;
 }
 
 export interface PasskeyKeyStorage {
@@ -28,6 +34,7 @@ function copyCachedResult(result: CachedPRFResult): CachedPRFResult {
     profile: copyProfile(result.profile),
     credentialId: result.credentialId,
     prfOutput: result.prfOutput.slice(),
+    authenticatorAttachment: result.authenticatorAttachment ?? null,
   };
 }
 
@@ -61,6 +68,7 @@ interface SerializedCachedPRFResult {
   };
   credentialId: string;
   prfOutputBase64: string;
+  authenticatorAttachment?: PasskeyAttachment | null;
 }
 
 /** Stores raw PRF output unencrypted in localStorage under an explicit namespace. */
@@ -86,6 +94,7 @@ export function createInsecureBrowserLocalStoragePasskeyKeyStorage(
           },
           credentialId: stored.credentialId,
           prfOutput: base64ToBytes(stored.prfOutputBase64),
+          authenticatorAttachment: stored.authenticatorAttachment ?? null,
         };
       } catch {
         return null;
@@ -103,6 +112,7 @@ export function createInsecureBrowserLocalStoragePasskeyKeyStorage(
           },
           credentialId: result.credentialId,
           prfOutputBase64: bytesToBase64(result.prfOutput),
+          authenticatorAttachment: result.authenticatorAttachment ?? null,
         };
         localStorage.setItem(cachedKey, JSON.stringify(serialized));
       } catch {}

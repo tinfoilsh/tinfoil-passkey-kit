@@ -76,10 +76,20 @@ defaults to 60 seconds.
 - `recoverKey` skips wrapped keys that are malformed or whose profile differs
   from the manager's, failing with `invalid_input` only when none remain. It
   authenticates only against the remaining credential IDs and returns the
-  matched credential ID and key.
+  matched credential ID, the key, and the wrapped key that gave it back. Of
+  several wrapped keys for the matched credential, it tries each in order and
+  reports the first that opens; `recoverKeyFromCache` does the same.
 - `recoverKeyFromCache` and `rewrapKeyFromCache` never start a ceremony and
   return `null` when no usable matching-profile cache exists. Storage failures
-  do not discard a successful ceremony.
+  do not discard a successful ceremony. `rewrapKeyFromCache` also returns
+  `null` unless the cached output came from a `platform` ceremony: a passkey
+  on another device can return different output there than on its own device,
+  and a key wrapped with it may not open on that device.
+  A caller that knows a credential is a security key, whose output is the same
+  on every device, can name it in `allowCrossPlatformCredentialIds`; output
+  cached from a `cross-platform` ceremony with it then wraps too. Output cached
+  without its attachment never wraps. It returns the new wrapped key with its
+  `removalVerifierHex`.
 - `evaluateCredential` runs an assertion ceremony against the given credential
   IDs and returns the matched ID with raw PRF output, for migrations and
   interoperability. Like the other ceremonies, it caches the result when
@@ -88,7 +98,18 @@ defaults to 60 seconds.
   `authenticatorAttachment`: `platform` for an authenticator built into this
   device, `cross-platform` (`crossPlatform` in Swift) for a security key or a
   phone used across devices, or `null` (`nil`) when the platform does not say.
-  `recoverKeyFromCache` reports `null` because no ceremony ran.
+  `recoverKeyFromCache` reports the attachment recorded with the cached output,
+  or `null` when none was recorded.
+- `createAndWrapKey`, `recoverKey`, and `recoverKeyFromCache` report
+  `removalVerifierHex`, the verifier of the wrapped key's removal secret (see
+  Removal proof), so a host can store it without handling PRF output. The
+  JavaScript `createAndWrapKey` also reports `aaguid`, the authenticator's
+  AAGUID as a lowercase UUID when the registration discloses one and it is not
+  all zeros, otherwise `null`; it names the password manager, unverified, for
+  display only. It also reports `transports`, the registration's
+  `getTransports()`, or an empty list where the browser does not report them:
+  with the attachment, they tell a passkey on this device or a security key
+  from one created on a phone over the cross-device flow.
 - `wrapKeyWithPRFResult` and `unwrapKeyWithPRFResult` wrap or unwrap with that
   output, and the standalone `wrapKey` and `unwrapKey` functions do the same
   with an explicit profile and no manager. These never start a ceremony, occupy
@@ -185,6 +206,7 @@ interface CachedPRFResult {
   profile: PasskeyKeyProfile;
   credentialId: string;
   prfOutput: Uint8Array;
+  authenticatorAttachment: PasskeyAttachment | null;
 }
 
 interface PasskeyKeyStorage {
@@ -196,8 +218,10 @@ interface PasskeyKeyStorage {
 }
 ```
 
-Every successful ceremony replaces the cached PRF result, but only a `platform`
-credential becomes the local credential ID.
+Every successful ceremony replaces the cached PRF result, with its attachment,
+but only a `platform` credential becomes the local credential ID. Storage must
+keep the attachment; a result whose attachment is `null` or missing counts as
+unknown and never rewraps.
 
 No method takes a profile. Each cached result carries a full profile snapshot,
 and the manager rejects it unless the snapshot exactly matches its profile.
