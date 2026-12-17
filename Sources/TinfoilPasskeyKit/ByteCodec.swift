@@ -4,6 +4,7 @@ enum ByteCodec {
     private static let base64QuantumCharacterCount = 4
     private static let hexCharacterCountPerByte = 2
     private static let hexRadix = 16
+    private static let lowercaseHexDigits = Set("0123456789abcdef")
 
     static func base64URLEncode(_ data: Data) -> String {
         data.base64EncodedString()
@@ -50,7 +51,8 @@ enum ByteCodec {
         while index < string.endIndex {
             let next = string.index(index, offsetBy: hexCharacterCountPerByte)
             let pair = string[index..<next]
-            guard pair == pair.lowercased(), let byte = UInt8(pair, radix: hexRadix) else {
+            // UInt8(_:radix:) also takes a sign, as in "+f".
+            guard pair.allSatisfy({ lowercaseHexDigits.contains($0) }), let byte = UInt8(pair, radix: hexRadix) else {
                 throw PasskeyKeyError.invalidInput(diagnostic: "value must be lowercase hexadecimal")
             }
             data.append(byte)
