@@ -13,6 +13,8 @@ Needs the `cryptography` package:
     python3 Fixtures/removal_vectors.py --check  # fails unless interop.json holds them
 """
 
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
