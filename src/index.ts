@@ -35,6 +35,8 @@ export type {
   RecoverKeyInput,
   RewrapKeyInput,
   RewrappedKey,
+  RotatedWrappedKey,
+  RotateKeyInput,
   UnwrapKeyWithPRFResultInput,
   WrapKeyWithPRFResultInput,
   WrappedKey,

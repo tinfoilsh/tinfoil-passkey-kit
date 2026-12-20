@@ -17,6 +17,7 @@ export interface CeremonyContext {
 export interface InternalPrfResult {
   credentialId: string;
   prfOutput: Uint8Array;
+  nextPrfOutput?: Uint8Array;
   authenticatorAttachment: PasskeyAttachment | null;
 }
 
@@ -28,7 +29,7 @@ export interface InternalCreatedResult extends InternalPrfResult {
 interface PrfExtensionResults {
   prf?: {
     enabled?: boolean;
-    results?: { first?: unknown };
+    results?: { first?: unknown; second?: unknown };
   };
 }
 
@@ -94,32 +95,28 @@ function transportsOf(credential: PublicKeyCredential): string[] {
   }
 }
 
-function resultFromCredential(credential: PublicKeyCredential): InternalPrfResult {
-  const first = extensionResults(credential).prf?.results?.first;
-  if (!first) {
-    throw new PasskeyKeyError("unsupported", "the authenticator returned no PRF output");
-  }
+function prfBytes(value: unknown): Uint8Array {
   let prfOutput: Uint8Array;
-  if (Array.isArray(first)) {
+  if (Array.isArray(value)) {
     // 1Password's browser extension can return a plain array instead of BufferSource.
-    if (first.length !== PRF_OUTPUT_BYTES) {
+    if (value.length !== PRF_OUTPUT_BYTES) {
       throw invalidInput(`PRF output must be ${PRF_OUTPUT_BYTES} bytes`);
     }
     prfOutput = new Uint8Array(PRF_OUTPUT_BYTES);
     for (let index = 0; index < PRF_OUTPUT_BYTES; index++) {
-      const byte = first[index];
+      const byte = value[index];
       if (
-        !Object.prototype.hasOwnProperty.call(first, index) ||
+        !Object.prototype.hasOwnProperty.call(value, index) ||
         !Number.isInteger(byte) || byte < 0 || byte > MAX_BYTE_VALUE
       ) {
         throw invalidInput("PRF output must contain only integer bytes");
       }
       prfOutput[index] = byte;
     }
-  } else if (first instanceof ArrayBuffer || ArrayBuffer.isView(first)) {
-    const bytes = first instanceof ArrayBuffer
-      ? new Uint8Array(first)
-      : new Uint8Array(first.buffer, first.byteOffset, first.byteLength);
+  } else if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
+    const bytes = value instanceof ArrayBuffer
+      ? new Uint8Array(value)
+      : new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
     prfOutput = bytes.slice();
   } else {
     throw invalidInput("PRF output must be a buffer or byte array");
@@ -127,9 +124,30 @@ function resultFromCredential(credential: PublicKeyCredential): InternalPrfResul
   if (prfOutput.length !== PRF_OUTPUT_BYTES) {
     throw invalidInput(`PRF output must be ${PRF_OUTPUT_BYTES} bytes`);
   }
+  return prfOutput;
+}
+
+function nextPrfBytes(second: unknown, first: Uint8Array): Uint8Array | undefined {
+  if (!second) return undefined;
+  try {
+    const output = prfBytes(second);
+    // An output equal to the first was not evaluated at the second input.
+    return output.every((byte, index) => byte === first[index]) ? undefined : output;
+  } catch {
+    return undefined;
+  }
+}
+
+function resultFromCredential(credential: PublicKeyCredential): InternalPrfResult {
+  const results = extensionResults(credential).prf?.results;
+  if (!results?.first) {
+    throw new PasskeyKeyError("unsupported", "the authenticator returned no PRF output");
+  }
+  const prfOutput = prfBytes(results.first);
   return {
     credentialId: credentialId(credential),
     prfOutput,
+    nextPrfOutput: nextPrfBytes(results.second, prfOutput),
     authenticatorAttachment: authenticatorAttachment(credential),
   };
 }
@@ -225,7 +243,13 @@ export async function evaluatePrfCredential(
   context: CeremonyContext,
   credentialIds: string[],
   signal: AbortSignal,
+  salts?: Map<string, Uint8Array>,
+  nextSalt?: Uint8Array,
 ): Promise<InternalPrfResult> {
+  const inputs = (first: Uint8Array) => ({
+    first: first.slice(),
+    ...(nextSalt && { second: nextSalt.slice() }),
+  });
   const assertion = (await navigator.credentials.get({
     signal,
     publicKey: {
@@ -238,7 +262,13 @@ export async function evaluatePrfCredential(
       userVerification: "required",
       timeout: context.timeoutMs,
       extensions: {
-        prf: { eval: { first: context.prfInput.slice() } },
+        prf: salts
+          ? {
+              evalByCredential: Object.fromEntries(
+                credentialIds.map((id) => [id, inputs(salts.get(id) ?? context.prfInput)]),
+              ),
+            }
+          : { eval: inputs(context.prfInput) },
       } as AuthenticationExtensionsClientInputs,
     },
   })) as PublicKeyCredential | null;

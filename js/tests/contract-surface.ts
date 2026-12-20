@@ -56,6 +56,7 @@ type ManagerMethods = Assert<
     | "capability"
     | "createAndWrapKey"
     | "recoverKey"
+    | "rotateKey"
     | "evaluateCredential"
     | "wrapKeyWithPRFResult"
     | "unwrapKeyWithPRFResult"
@@ -73,6 +74,7 @@ type ManagerConfigFields = Assert<
     | "timeoutMs"
     | "storage"
     | "enrollmentAttachment"
+    | "rotateOnRecover"
   >
 >;
 type CreateInputFields = Assert<
@@ -125,7 +127,12 @@ type EvaluatedCredentialFields = Assert<
 type RecoveredKeyFields = Assert<
   Equal<
     keyof RecoveredKey,
-    "credentialId" | "key" | "wrappedKey" | "authenticatorAttachment" | "removalVerifierHex"
+    | "credentialId"
+    | "key"
+    | "wrappedKey"
+    | "authenticatorAttachment"
+    | "removalVerifierHex"
+    | "rotated"
   >
 >;
 type RewrappedKeyFields = Assert<Equal<keyof RewrappedKey, "wrappedKey" | "removalVerifierHex">>;

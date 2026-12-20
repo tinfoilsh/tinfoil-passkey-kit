@@ -66,6 +66,13 @@ export interface RecoverKeyInput {
   interaction?: PasskeyInteraction;
 }
 
+export interface RotateKeyInput extends RecoverKeyInput {
+  /** A key to wrap in place of the recovered one, for a host that replaces the key as well. */
+  nextKey?: Uint8Array;
+  /** As in `RewrapKeyInput`: a ceremony with one of these security keys rotates too. */
+  allowCrossPlatformCredentialIds?: string[];
+}
+
 export interface EvaluateCredentialInput {
   credentialIds: string[];
   preferredCredentialId?: string;
@@ -102,12 +109,19 @@ export interface RecoveredKey {
   authenticatorAttachment: PasskeyAttachment | null;
   /** `removalVerifierHex` of the removal secret of the wrapped key that gave the key back. */
   removalVerifierHex: string;
+  /** A replacement for `wrappedKey` under a fresh PRF salt, when the ceremony rotated. */
+  rotated?: RotatedWrappedKey;
 }
 
 export interface RewrappedKey {
   wrappedKey: WrappedKey;
   /** `removalVerifierHex` of the new wrapped key's removal secret, for the server that stores it. */
   removalVerifierHex: string;
+}
+
+export interface RotatedWrappedKey extends RewrappedKey {
+  /** The removal secret, as `removalSecretHex` gives it, of the wrapped key this one replaces. */
+  replacedRemovalSecretHex: string;
 }
 
 export interface RewrapKeyInput {
@@ -126,6 +140,7 @@ export interface PasskeyKeyManagerConfig {
   timeoutMs?: number;
   storage?: PasskeyKeyStorage;
   enrollmentAttachment?: EnrollmentAttachment;
+  rotateOnRecover?: boolean;
 }
 
 export interface PasskeyKeyManager {
@@ -134,6 +149,7 @@ export interface PasskeyKeyManager {
   }): Promise<PasskeyCapability>;
   createAndWrapKey(input: CreateAndWrapKeyInput): Promise<CreatedWrappedKey>;
   recoverKey(input: RecoverKeyInput): Promise<RecoveredKey>;
+  rotateKey(input: RotateKeyInput): Promise<RecoveredKey>;
   evaluateCredential(input: EvaluateCredentialInput): Promise<EvaluatedCredential>;
   wrapKeyWithPRFResult(input: WrapKeyWithPRFResultInput): Promise<WrappedKey>;
   unwrapKeyWithPRFResult(input: UnwrapKeyWithPRFResultInput): Promise<Uint8Array>;
