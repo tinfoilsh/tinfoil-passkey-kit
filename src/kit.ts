@@ -523,8 +523,8 @@ export function createPasskeyKeyManager(
       asks.set(credentialId, { first, second: second ?? freshSalt });
     }
 
-    // Wrapped keys all at the profile's salt ask every credential the same, as they always have.
-    const anySalt = profile.prfSalt;
+    // Wrapped keys all at one salt ask every credential the same, as they always have.
+    const anySalt = wrappedKeys[0].profile.prfSalt;
     const oneSalt = wrappedKeys.every((wrapped) => bytesEqual(wrapped.profile.prfSalt, anySalt));
     const result = await evaluateCredential(
       {
