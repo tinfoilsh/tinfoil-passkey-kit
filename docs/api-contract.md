@@ -75,7 +75,7 @@ defaults to 60 seconds.
   way.
 - `recoverKey` skips wrapped keys that are malformed or whose profile differs
   from the manager's, failing with `invalid_input` only when none remain; a
-  rotated salt (see Rotation) counts as the manager's. It
+  rotated salt (see Rotation) counts as a JavaScript manager's. It
   authenticates only against the remaining credential IDs and returns the
   matched credential ID, the key, and the wrapped key that gave it back. Of
   several wrapped keys for the matched credential, it tries each in order and
@@ -138,11 +138,12 @@ fresh salt and wraps the key under it, so output that leaked for an earlier
 salt does not open the replacement. It does not protect against a compromised
 passkey, whose holder can evaluate any salt.
 
-- `rotateKey` is `recoverKey` with rotation, and `rotateOnRecover: true` in the
-  manager config makes every `recoverKey` rotate. Both report what `recoverKey`
-  reports, with `rotated` when the ceremony rotated: the replacement
-  `wrappedKey`, its `removalVerifierHex`, and `replacedRemovalSecretHex`, the
-  removal secret of the wrapped key that opened.
+- `rotateKey` is `recoverKey` that also requests rotation, and
+  `rotateOnRecover: true` in the manager config makes every `recoverKey`
+  request it. Both report what `recoverKey` reports, with `rotated` only when
+  the ceremony rotated: the replacement `wrappedKey`, its `removalVerifierHex`,
+  and `replacedRemovalSecretHex`, the removal secret of the wrapped key that
+  opened.
 - `rotated` is absent when the authenticator returns no usable second output,
   when the matched credential was listed at two salts, or when the ceremony's
   attachment is not `platform` and the credential is not named in `rotateKey`'s
@@ -256,8 +257,8 @@ keep the attachment; a result whose attachment is `null` or missing counts as
 unknown and never rewraps.
 
 No method takes a profile. Each cached result carries a full profile snapshot,
-and the manager rejects it unless the snapshot matches its profile, exactly
-or apart from a rotated salt.
+and the manager rejects it unless the snapshot exactly matches its profile; a
+JavaScript manager also takes one with a rotated salt.
 Swift storage calls run synchronously on the manager's main actor, so Keychain
 access can block it.
 

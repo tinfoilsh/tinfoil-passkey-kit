@@ -44,10 +44,10 @@ WebAuthn login assertion.
 - A malicious server can withhold, replace, replay, or delete wrapped records.
   AES-GCM detects ciphertext modification but does not provide availability,
   account authorization, record ordering, or rollback protection.
-- Rotation limits what leaked PRF output opens to the record it was evaluated
-  for. It does not help once the passkey itself is compromised, a retained
-  copy of an earlier record still opens with that record's output, and the key
-  is unchanged unless the host passes `nextKey`.
+- Rotation keeps leaked PRF output from opening wrapped keys at a later salt.
+  That output still opens every wrapped key at its own salt, a retained copy
+  of an earlier one included. Rotation does not help once the passkey itself
+  is compromised, and the key is unchanged unless the host passes `nextKey`.
 - The kit does not trust authentication sessions, enclave responses, or
   application inventory. Applications must establish those trust relationships
   separately.
@@ -62,6 +62,7 @@ ciphertext, and no additional authenticated data.
 The wire record does not carry assertions, challenges, PRF output, plaintext
 keys, or KEKs. Its encoding is defined in the [API contract](api-contract.md).
 A manager rejects wrapped keys and cached PRF results whose full profile does
-not match its own, apart from a rotated salt. An adapter may reconstruct the
-profile for a legacy record only when the application already knows its
-derivation contract.
+not match its own. Only a JavaScript manager takes a rotated salt as its
+profile's; Swift managers and Kotlin callers with a fixed profile refuse it. An
+adapter may reconstruct the profile for a legacy record only when the
+application already knows its derivation contract.

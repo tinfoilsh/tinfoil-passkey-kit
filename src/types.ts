@@ -109,7 +109,10 @@ export interface RecoveredKey {
   authenticatorAttachment: PasskeyAttachment | null;
   /** `removalVerifierHex` of the removal secret of the wrapped key that gave the key back. */
   removalVerifierHex: string;
-  /** A replacement for `wrappedKey` under a fresh PRF salt, when the ceremony rotated. */
+  /**
+   * A replacement for `wrappedKey` under a fresh PRF salt, when the ceremony
+   * rotated. It wraps `nextKey` instead of `key` when `rotateKey` was given one.
+   */
   rotated?: RotatedWrappedKey;
 }
 
