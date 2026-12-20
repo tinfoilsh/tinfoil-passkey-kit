@@ -1,4 +1,4 @@
-import { base64UrlToBytes, bytesToBase64Url } from "./codec.js";
+import { base64UrlToBytes, bytesEqual, bytesToBase64Url } from "./codec.js";
 import { invalidInput, PasskeyKeyError } from "./errors.js";
 import type { EnrollmentAttachment, PasskeyAttachment, PasskeyUser } from "./types.js";
 
@@ -22,7 +22,7 @@ export interface PrfInputs {
 export interface InternalPrfResult {
   credentialId: string;
   prfOutput: Uint8Array;
-  nextPrfOutput?: Uint8Array;
+  secondPrfOutput?: Uint8Array;
   authenticatorAttachment: PasskeyAttachment | null;
 }
 
@@ -132,12 +132,12 @@ function prfBytes(value: unknown): Uint8Array {
   return prfOutput;
 }
 
-function nextPrfBytes(second: unknown, first: Uint8Array): Uint8Array | undefined {
+/** The second output, unless it is malformed or repeats the first, as none for another input would. */
+function secondPrfBytes(second: unknown, first: Uint8Array): Uint8Array | undefined {
   if (!second) return undefined;
   try {
     const output = prfBytes(second);
-    // An output equal to the first was not evaluated at the second input.
-    return output.every((byte, index) => byte === first[index]) ? undefined : output;
+    return bytesEqual(output, first) ? undefined : output;
   } catch {
     return undefined;
   }
@@ -152,7 +152,7 @@ function resultFromCredential(credential: PublicKeyCredential): InternalPrfResul
   return {
     credentialId: credentialId(credential),
     prfOutput,
-    nextPrfOutput: nextPrfBytes(results.second, prfOutput),
+    secondPrfOutput: secondPrfBytes(results.second, prfOutput),
     authenticatorAttachment: authenticatorAttachment(credential),
   };
 }
@@ -248,13 +248,10 @@ export async function evaluatePrfCredential(
   context: CeremonyContext,
   credentialIds: string[],
   signal: AbortSignal,
-  byCredential?: Map<string, PrfInputs>,
-  second?: Uint8Array,
+  inputs: PrfInputs | Map<string, PrfInputs> = { first: context.prfInput },
 ): Promise<InternalPrfResult> {
-  const inputs = ({ first, second }: PrfInputs) => ({
-    first: first.slice(),
-    ...(second && { second: second.slice() }),
-  });
+  const values = ({ first, second }: PrfInputs) =>
+    second ? { first: first.slice(), second: second.slice() } : { first: first.slice() };
   const assertion = (await navigator.credentials.get({
     signal,
     publicKey: {
@@ -267,16 +264,14 @@ export async function evaluatePrfCredential(
       userVerification: "required",
       timeout: context.timeoutMs,
       extensions: {
-        prf: byCredential
-          ? {
-              evalByCredential: Object.fromEntries(
-                credentialIds.map((id) => [
-                  id,
-                  inputs(byCredential.get(id) ?? { first: context.prfInput }),
-                ]),
-              ),
-            }
-          : { eval: inputs({ first: context.prfInput, second }) },
+        prf:
+          inputs instanceof Map
+            ? {
+                evalByCredential: Object.fromEntries(
+                  [...inputs].map(([credentialId, each]) => [credentialId, values(each)]),
+                ),
+              }
+            : { eval: values(inputs) },
       } as AuthenticationExtensionsClientInputs,
     },
   })) as PublicKeyCredential | null;
