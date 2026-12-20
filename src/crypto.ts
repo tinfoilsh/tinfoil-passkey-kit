@@ -1,5 +1,6 @@
 import {
   base64UrlToBytes,
+  bytesEqual,
   bytesToBase64Url,
   bytesToHex,
   hexToBytes,
@@ -12,6 +13,7 @@ const PRF_OUTPUT_BYTES = 32;
 const AES_GCM_IV_BYTES = 12;
 const AES_GCM_TAG_BYTES = 16;
 const REMOVAL_SECRET_BYTES = 32;
+const ROTATED_SALT_RANDOM_BYTES = 32;
 // WebAuthn's limit on a credential ID's length.
 const MAX_CREDENTIAL_ID_BYTES = 1023;
 const REMOVAL_SECRET_INFO = new TextEncoder().encode("tinfoil-passkey-kit-removal-v1");
@@ -58,11 +60,24 @@ export function profilesEqual(
   return (
     left.version === right.version &&
     left.relyingPartyId === right.relyingPartyId &&
-    left.prfSalt.length === right.prfSalt.length &&
-    left.prfSalt.every((byte, index) => byte === right.prfSalt[index]) &&
-    left.hkdfInfo.length === right.hkdfInfo.length &&
-    left.hkdfInfo.every((byte, index) => byte === right.hkdfInfo[index])
+    bytesEqual(left.prfSalt, right.prfSalt) &&
+    bytesEqual(left.hkdfInfo, right.hkdfInfo)
   );
+}
+
+/** A salt for a rotated wrapped key: `prfSalt` followed by random bytes. */
+export function rotatedSalt(prfSalt: Uint8Array): Uint8Array {
+  const salt = new Uint8Array(prfSalt.length + ROTATED_SALT_RANDOM_BYTES);
+  salt.set(prfSalt);
+  crypto.getRandomValues(salt.subarray(prfSalt.length));
+  return salt;
+}
+
+/** Whether `wrapped` is `profile`, or `profile` at a rotated salt. */
+export function profileMatches(wrapped: PasskeyKeyProfile, profile: PasskeyKeyProfile): boolean {
+  const rotated = wrapped.prfSalt.length === profile.prfSalt.length + ROTATED_SALT_RANDOM_BYTES;
+  const prfSalt = rotated ? wrapped.prfSalt.subarray(0, profile.prfSalt.length) : wrapped.prfSalt;
+  return profilesEqual({ ...wrapped, prfSalt }, profile);
 }
 
 export function decodeCanonicalBase64Url(
@@ -110,7 +125,7 @@ export function validateWrappedKey(wrapped: WrappedKey, profile: PasskeyKeyProfi
     throw invalidInput("wrapped key has unexpected fields");
   }
   const wrappedProfile = copyAndValidateProfile(wrapped.profile);
-  if (!profilesEqual(wrappedProfile, profile)) {
+  if (!profileMatches(wrappedProfile, profile)) {
     throw invalidInput("wrapped key profile mismatch");
   }
   validateCredentialId(wrapped.credentialId);

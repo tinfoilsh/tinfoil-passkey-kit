@@ -62,7 +62,7 @@ ciphertext, and no additional authenticated data.
 The wire record does not carry assertions, challenges, PRF output, plaintext
 keys, or KEKs. Its encoding is defined in the [API contract](api-contract.md).
 A manager rejects wrapped keys and cached PRF results whose full profile does
-not match its own. Only a JavaScript manager takes a rotated salt as its
+not match its own. Only the JavaScript library takes a rotated salt as the
 profile's; Swift managers and Kotlin callers with a fixed profile refuse it. An
 adapter may reconstruct the profile for a legacy record only when the
 application already knows its derivation contract.

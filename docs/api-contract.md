@@ -74,8 +74,8 @@ defaults to 60 seconds.
   device reports a match as `operation_failed`; no passkey is created either
   way.
 - `recoverKey` skips wrapped keys that are malformed or whose profile differs
-  from the manager's, failing with `invalid_input` only when none remain; a
-  rotated salt (see Rotation) counts as a JavaScript manager's. It
+  from the manager's, failing with `invalid_input` only when none remain; in
+  JavaScript a rotated salt (see Rotation) counts as the profile's. It
   authenticates only against the remaining credential IDs and returns the
   matched credential ID, the key, and the wrapped key that gave it back. Of
   several wrapped keys for the matched credential, it tries each in order and
@@ -153,9 +153,10 @@ passkey, whose holder can evaluate any salt.
 - The host replaces the opened record with `rotated.wrappedKey` in one
   compare-and-swap, and discards `rotated` if the swap loses. The opened record
   stays valid until then, so an interrupted rotation loses nothing.
-- A rotated record's `prfSalt` is the profile's followed by 32 random bytes. A
-  JavaScript manager takes such a record as its profile's. Swift managers and
-  Kotlin callers that pass a fixed profile refuse it as a profile mismatch.
+- A rotated record's `prfSalt` is the profile's followed by 32 random bytes.
+  The JavaScript library takes such a record as the profile's, in a manager
+  and in the standalone functions. Swift managers and Kotlin callers that pass
+  a fixed profile refuse it as a profile mismatch.
 - A ceremony evaluates a credential at two salts at most: those of its first
   two listed wrapped keys with distinct salts, or its one salt and the fresh
   one. Each wrapped key is opened with the output of its own salt, a wrapped

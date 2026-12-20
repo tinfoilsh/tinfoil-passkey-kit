@@ -54,6 +54,10 @@ export function base64UrlToBytes(base64url: string): Uint8Array {
   return base64ToBytes(padded)
 }
 
+export function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((byte, index) => byte === right[index])
+}
+
 /** Convert a BufferSource (ArrayBuffer or view) to a standalone ArrayBuffer copy. */
 export function bufferSourceToArrayBuffer(source: BufferSource): ArrayBuffer {
   if (source instanceof ArrayBuffer) {
