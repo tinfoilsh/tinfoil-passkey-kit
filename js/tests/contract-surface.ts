@@ -22,6 +22,8 @@ import type {
   RecoverKeyInput,
   RewrapKeyInput,
   RewrappedKey,
+  RotatedWrappedKey,
+  RotateKeyInput,
   UnwrapKeyWithPRFResultInput,
   WrapKeyWithPRFResultInput,
   WrappedKey,
@@ -86,6 +88,17 @@ type RecoverInputFields = Assert<
     "wrappedKeys" | "preferredCredentialId" | "signal" | "interaction"
   >
 >;
+type RotateInputFields = Assert<
+  Equal<
+    keyof RotateKeyInput,
+    | "wrappedKeys"
+    | "preferredCredentialId"
+    | "signal"
+    | "interaction"
+    | "nextKey"
+    | "allowCrossPlatformCredentialIds"
+  >
+>;
 type RewrapInputFields = Assert<
   Equal<keyof RewrapKeyInput, "key" | "allowCrossPlatformCredentialIds">
 >;
@@ -136,6 +149,9 @@ type RecoveredKeyFields = Assert<
   >
 >;
 type RewrappedKeyFields = Assert<Equal<keyof RewrappedKey, "wrappedKey" | "removalVerifierHex">>;
+type RotatedWrappedKeyFields = Assert<
+  Equal<keyof RotatedWrappedKey, "wrappedKey" | "removalVerifierHex" | "replacedRemovalSecretHex">
+>;
 type WrappedKeyRecordFields = Assert<
   Equal<
     keyof WrappedKeyRecord,
@@ -191,6 +207,7 @@ export type ContractSurface =
   | ManagerConfigFields
   | CreateInputFields
   | RecoverInputFields
+  | RotateInputFields
   | RewrapInputFields
   | WrapWithPRFInputFields
   | UnwrapWithPRFInputFields
@@ -199,6 +216,7 @@ export type ContractSurface =
   | CreatedWrappedKeyFields
   | EvaluatedCredentialFields
   | RecoveredKeyFields
+  | RotatedWrappedKeyFields
   | WrappedKeyRecordFields
   | WrappedKeyRecordProfileFields
   | StorageMethods;
