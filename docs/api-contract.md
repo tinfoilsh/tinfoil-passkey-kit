@@ -144,19 +144,23 @@ passkey, whose holder can evaluate any salt.
   `wrappedKey`, its `removalVerifierHex`, and `replacedRemovalSecretHex`, the
   removal secret of the wrapped key that opened.
 - `rotated` is absent when the authenticator returns no usable second output,
-  or when the ceremony's attachment is not `platform` and the credential is not
-  named in `rotateKey`'s `allowCrossPlatformCredentialIds`, for the reason
-  `rewrapKeyFromCache` gives.
+  when the matched credential was listed at two salts, or when the ceremony's
+  attachment is not `platform` and the credential is not named in `rotateKey`'s
+  `allowCrossPlatformCredentialIds`, for the reason `rewrapKeyFromCache` gives.
 - `rotateKey` wraps `nextKey` in place of the recovered key when given one, for
   a host that replaces the key and re-encrypts its data in the same step.
 - The host replaces the opened record with `rotated.wrappedKey` in one
   compare-and-swap, and discards `rotated` if the swap loses. The opened record
   stays valid until then, so an interrupted rotation loses nothing.
 - A rotated record's `prfSalt` is the profile's followed by 32 random bytes. A
-  manager takes such a record as its profile's, evaluates each credential at
-  the salt of its first listed wrapped key, and caches the output of the salt
-  it rotated to. Swift managers and Kotlin callers that pass a fixed profile
-  refuse a rotated record as a profile mismatch.
+  JavaScript manager takes such a record as its profile's. Swift managers and
+  Kotlin callers that pass a fixed profile refuse it as a profile mismatch.
+- A ceremony evaluates a credential at two salts at most: those of its first
+  two listed wrapped keys with distinct salts, or its one salt and the fresh
+  one. Each wrapped key is opened with the output of its own salt, a wrapped
+  key at a third salt is not tried, and a credential listed at two salts does
+  not rotate. The manager caches the output of the salt it rotated to, or
+  otherwise of the wrapped key that opened.
 
 ## Capability
 

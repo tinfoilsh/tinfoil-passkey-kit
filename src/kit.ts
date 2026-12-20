@@ -10,6 +10,7 @@ import {
   validateWrappedKey,
   wrapKey,
 } from "./crypto.js";
+import { bytesToHex } from "./codec.js";
 import { invalidInput, PasskeyKeyError } from "./errors.js";
 import { capability as detectCapability } from "./support.js";
 import type { CachedPRFResult } from "./storage.js";
@@ -20,7 +21,6 @@ import type {
   PasskeyKeyManager,
   PasskeyKeyManagerConfig,
   PasskeyUser,
-  PRFResult,
   RecoveredKey,
   RecoverKeyInput,
   RotateKeyInput,
@@ -33,6 +33,7 @@ import {
   evaluatePrfCredential,
   type CeremonyContext,
   type InternalPrfResult,
+  type PrfInputs,
 } from "./webauthn.js";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
@@ -378,22 +379,25 @@ export function createPasskeyKeyManager(
   }
 
   /**
-   * The first of `wrappedKeys` for `credentialId` that `prfResult` opens, in
-   * order, with the key it gives back: a host may hold several for one
-   * credential, as one per registry.
+   * The first of `wrappedKeys` for `credentialId` that its output from
+   * `outputFor` opens, in order, with the key it gives back: a host may hold
+   * several for one credential, as one per registry.
    */
   async function openFirst(
     wrappedKeys: WrappedKey[],
     credentialId: string,
-    prfResult: PRFResult,
+    outputFor: (wrappedKey: WrappedKey) => Uint8Array | undefined,
     operation: string,
-  ): Promise<{ wrappedKey: WrappedKey; key: Uint8Array }> {
+  ): Promise<{ wrappedKey: WrappedKey; key: Uint8Array; output: Uint8Array }> {
     const candidates = wrappedKeys.filter((candidate) => candidate.credentialId === credentialId);
     if (candidates.length === 0) throw invalidInput("credential has no matching wrapped key", operation);
     let failure: unknown;
     for (const wrappedKey of candidates) {
+      const output = outputFor(wrappedKey);
+      if (!output) continue;
       try {
-        return { wrappedKey, key: await unwrapKeyWithPRFResult({ wrappedKey, prfResult }, operation) };
+        const key = await unwrapKeyWithPRFResult({ wrappedKey, prfResult: { output } }, operation);
+        return { wrappedKey, key, output };
       } catch (error) {
         failure = error;
       }
@@ -467,8 +471,8 @@ export function createPasskeyKeyManager(
   async function evaluateCredential(
     input: EvaluateCredentialInput,
     operation = "evaluateCredential",
-    salts?: Map<string, Uint8Array>,
-    nextSalt?: Uint8Array,
+    inputs?: Map<string, PrfInputs>,
+    second?: Uint8Array,
   ) {
     if (!input || typeof input !== "object") throw invalidInput("input is required");
     const interaction = input.interaction ?? "interactive";
@@ -491,11 +495,11 @@ export function createPasskeyKeyManager(
         context(profile, relyingPartyName, timeoutMs),
         credentialIds,
         signal,
-        salts,
-        nextSalt,
+        inputs,
+        second,
       ),
     );
-    recordSuccessfulCredential(result, salts?.get(result.credentialId));
+    recordSuccessfulCredential(result, inputs?.get(result.credentialId)?.first);
     return result;
   }
 
@@ -512,11 +516,17 @@ export function createPasskeyKeyManager(
       "allowCrossPlatformCredentialIds",
       operation,
     );
-    const salts = new Map<string, Uint8Array>();
-    for (const wrapped of wrappedKeys) {
-      if (!salts.has(wrapped.credentialId)) salts.set(wrapped.credentialId, wrapped.profile.prfSalt);
+    const sameSalt = (salt: Uint8Array) => (other: Uint8Array) =>
+      bytesToHex(salt) === bytesToHex(other);
+    const saltsOf = new Map<string, Uint8Array[]>();
+    for (const { credentialId, profile: { prfSalt } } of wrappedKeys) {
+      const salts = saltsOf.get(credentialId) ?? [];
+      if (!salts.some(sameSalt(prfSalt))) salts.push(prfSalt);
+      saltsOf.set(credentialId, salts);
     }
-    const anyRotated = [...salts.values()].some((salt) => salt.length !== profile.prfSalt.length);
+    const ownSalts = [...saltsOf.values()].some(
+      (salts) => salts.length > 1 || salts[0].length !== profile.prfSalt.length,
+    );
     const nextSalt = rotate
       ? new Uint8Array(profile.prfSalt.length + ROTATED_SALT_RANDOM_BYTES)
       : undefined;
@@ -532,23 +542,39 @@ export function createPasskeyKeyManager(
         interaction: input.interaction,
       },
       operation,
-      anyRotated ? salts : undefined,
+      ownSalts
+        ? new Map([...saltsOf].map(([id, [first, second = nextSalt]]) => [id, { first, second }]))
+        : undefined,
       nextSalt,
     );
+    // A credential listed at two salts spends its second PRF input on the second salt.
+    const salts = saltsOf.get(result.credentialId) ?? [];
+    const outputs = [result.prfOutput, salts.length > 1 ? result.nextPrfOutput : undefined];
     const opened = await openFirst(
       wrappedKeys,
       result.credentialId,
-      { output: result.prfOutput },
+      (wrapped) => outputs[salts.findIndex(sameSalt(wrapped.profile.prfSalt))],
       operation,
     );
+    if (opened.output !== result.prfOutput) {
+      recordSuccessfulCredential(
+        { ...result, prfOutput: opened.output },
+        opened.wrappedKey.profile.prfSalt,
+      );
+    }
     const recovered: RecoveredKey = {
       credentialId: result.credentialId,
       key: opened.key,
       wrappedKey: opened.wrappedKey,
       authenticatorAttachment: result.authenticatorAttachment,
-      removalVerifierHex: await removalVerifierOf(opened.wrappedKey, result.prfOutput),
+      removalVerifierHex: await removalVerifierOf(opened.wrappedKey, opened.output),
     };
-    if (!nextSalt || !result.nextPrfOutput || !outputWraps(result, securityKeys)) return recovered;
+    if (
+      !nextSalt ||
+      salts.length > 1 ||
+      !result.nextPrfOutput ||
+      !outputWraps(result, securityKeys)
+    ) return recovered;
     const wrappedKey = await wrapKey(
       { ...profile, prfSalt: nextSalt },
       result.credentialId,
@@ -560,7 +586,7 @@ export function createPasskeyKeyManager(
       wrappedKey,
       removalVerifierHex: await removalVerifierOf(wrappedKey, result.nextPrfOutput),
       replacedRemovalSecretHex: removalSecretHex(
-        await deriveOpenedRemovalSecret(result.prfOutput, opened.wrappedKey),
+        await deriveOpenedRemovalSecret(opened.output, opened.wrappedKey),
       ),
     };
     recordSuccessfulCredential({ ...result, prfOutput: result.nextPrfOutput }, nextSalt);
@@ -614,7 +640,7 @@ export function createPasskeyKeyManager(
         const opened = await openFirst(
           wrappedKeys,
           cached.credentialId,
-          { output: cached.prfOutput },
+          () => cached.prfOutput,
           "recoverKeyFromCache",
         );
         return {

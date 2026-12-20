@@ -14,6 +14,11 @@ export interface CeremonyContext {
   timeoutMs: number;
 }
 
+export interface PrfInputs {
+  first: Uint8Array;
+  second?: Uint8Array;
+}
+
 export interface InternalPrfResult {
   credentialId: string;
   prfOutput: Uint8Array;
@@ -243,12 +248,12 @@ export async function evaluatePrfCredential(
   context: CeremonyContext,
   credentialIds: string[],
   signal: AbortSignal,
-  salts?: Map<string, Uint8Array>,
-  nextSalt?: Uint8Array,
+  byCredential?: Map<string, PrfInputs>,
+  second?: Uint8Array,
 ): Promise<InternalPrfResult> {
-  const inputs = (first: Uint8Array) => ({
+  const inputs = ({ first, second }: PrfInputs) => ({
     first: first.slice(),
-    ...(nextSalt && { second: nextSalt.slice() }),
+    ...(second && { second: second.slice() }),
   });
   const assertion = (await navigator.credentials.get({
     signal,
@@ -262,13 +267,16 @@ export async function evaluatePrfCredential(
       userVerification: "required",
       timeout: context.timeoutMs,
       extensions: {
-        prf: salts
+        prf: byCredential
           ? {
               evalByCredential: Object.fromEntries(
-                credentialIds.map((id) => [id, inputs(salts.get(id) ?? context.prfInput)]),
+                credentialIds.map((id) => [
+                  id,
+                  inputs(byCredential.get(id) ?? { first: context.prfInput }),
+                ]),
               ),
             }
-          : { eval: inputs(context.prfInput) },
+          : { eval: inputs({ first: context.prfInput, second }) },
       } as AuthenticationExtensionsClientInputs,
     },
   })) as PublicKeyCredential | null;
