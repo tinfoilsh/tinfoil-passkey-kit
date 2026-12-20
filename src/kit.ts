@@ -556,17 +556,15 @@ export function createPasskeyKeyManager(
       nextKey ?? opened.key,
       operation,
     );
-    recordSuccessfulCredential({ ...result, prfOutput: result.nextPrfOutput }, nextSalt);
-    return {
-      ...recovered,
-      rotated: {
-        wrappedKey,
-        removalVerifierHex: await removalVerifierOf(wrappedKey, result.nextPrfOutput),
-        replacedRemovalSecretHex: removalSecretHex(
-          await deriveOpenedRemovalSecret(result.prfOutput, opened.wrappedKey),
-        ),
-      },
+    const rotated = {
+      wrappedKey,
+      removalVerifierHex: await removalVerifierOf(wrappedKey, result.nextPrfOutput),
+      replacedRemovalSecretHex: removalSecretHex(
+        await deriveOpenedRemovalSecret(result.prfOutput, opened.wrappedKey),
+      ),
     };
+    recordSuccessfulCredential({ ...result, prfOutput: result.nextPrfOutput }, nextSalt);
+    return { ...recovered, rotated };
   }
 
   return {
