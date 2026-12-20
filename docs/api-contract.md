@@ -74,7 +74,8 @@ defaults to 60 seconds.
   device reports a match as `operation_failed`; no passkey is created either
   way.
 - `recoverKey` skips wrapped keys that are malformed or whose profile differs
-  from the manager's, failing with `invalid_input` only when none remain. It
+  from the manager's, failing with `invalid_input` only when none remain; in
+  JavaScript a rotated salt (see Rotation) counts as the profile's. It
   authenticates only against the remaining credential IDs and returns the
   matched credential ID, the key, and the wrapped key that gave it back. Of
   several wrapped keys for the matched credential, it tries each in order and
@@ -129,6 +130,39 @@ longer than necessary.
 | --- | --- | --- |
 | Apple | Supported | Supported |
 | Browser | Supported | Fails with `unsupported` |
+
+## Rotation
+
+JavaScript only. A rotating ceremony also asks the passkey for PRF output at a
+fresh salt and wraps the key under it, so output that leaked for an earlier
+salt does not open the replacement. It does not protect against a compromised
+passkey, whose holder can evaluate any salt.
+
+- `rotateKey` is `recoverKey` that also requests rotation, and
+  `rotateOnRecover: true` in the manager config makes every `recoverKey`
+  request it. Both report what `recoverKey` reports, with `rotated` only when
+  the ceremony rotated: the replacement `wrappedKey`, its `removalVerifierHex`,
+  and `replacedRemovalSecretHex`, the removal secret of the wrapped key that
+  opened.
+- `rotated` is absent when the authenticator returns no usable second output,
+  when the matched credential was listed at two salts, or when the ceremony's
+  attachment is not `platform` and the credential is not named in `rotateKey`'s
+  `allowCrossPlatformCredentialIds`, for the reason `rewrapKeyFromCache` gives.
+- `rotateKey` wraps `nextKey` in place of the recovered key when given one, for
+  a host that replaces the key and re-encrypts its data in the same step.
+- The host replaces the opened record with `rotated.wrappedKey` in one
+  compare-and-swap, and discards `rotated` if the swap loses. The opened record
+  stays valid until then, so an interrupted rotation loses nothing.
+- A rotated record's `prfSalt` is the profile's followed by 32 random bytes.
+  The JavaScript library takes such a record as the profile's, in a manager
+  and in the standalone functions. Swift managers and Kotlin callers that pass
+  a fixed profile refuse it as a profile mismatch.
+- A ceremony evaluates a credential at two salts at most: those of its first
+  two listed wrapped keys with distinct salts, or its one salt and the fresh
+  one. Each wrapped key is opened with the output of its own salt, a wrapped
+  key at a third salt is not tried, and a credential listed at two salts does
+  not rotate. The manager caches the output of the salt it rotated to, or
+  otherwise of the wrapped key that opened.
 
 ## Capability
 
@@ -224,7 +258,8 @@ keep the attachment; a result whose attachment is `null` or missing counts as
 unknown and never rewraps.
 
 No method takes a profile. Each cached result carries a full profile snapshot,
-and the manager rejects it unless the snapshot exactly matches its profile.
+and the manager rejects it unless the snapshot exactly matches its profile; a
+JavaScript manager also takes one with a rotated salt.
 Swift storage calls run synchronously on the manager's main actor, so Keychain
 access can block it.
 

@@ -22,6 +22,8 @@ import type {
   RecoverKeyInput,
   RewrapKeyInput,
   RewrappedKey,
+  RotatedWrappedKey,
+  RotateKeyInput,
   UnwrapKeyWithPRFResultInput,
   WrapKeyWithPRFResultInput,
   WrappedKey,
@@ -56,6 +58,7 @@ type ManagerMethods = Assert<
     | "capability"
     | "createAndWrapKey"
     | "recoverKey"
+    | "rotateKey"
     | "evaluateCredential"
     | "wrapKeyWithPRFResult"
     | "unwrapKeyWithPRFResult"
@@ -73,6 +76,7 @@ type ManagerConfigFields = Assert<
     | "timeoutMs"
     | "storage"
     | "enrollmentAttachment"
+    | "rotateOnRecover"
   >
 >;
 type CreateInputFields = Assert<
@@ -82,6 +86,17 @@ type RecoverInputFields = Assert<
   Equal<
     keyof RecoverKeyInput,
     "wrappedKeys" | "preferredCredentialId" | "signal" | "interaction"
+  >
+>;
+type RotateInputFields = Assert<
+  Equal<
+    keyof RotateKeyInput,
+    | "wrappedKeys"
+    | "preferredCredentialId"
+    | "signal"
+    | "interaction"
+    | "nextKey"
+    | "allowCrossPlatformCredentialIds"
   >
 >;
 type RewrapInputFields = Assert<
@@ -125,10 +140,18 @@ type EvaluatedCredentialFields = Assert<
 type RecoveredKeyFields = Assert<
   Equal<
     keyof RecoveredKey,
-    "credentialId" | "key" | "wrappedKey" | "authenticatorAttachment" | "removalVerifierHex"
+    | "credentialId"
+    | "key"
+    | "wrappedKey"
+    | "authenticatorAttachment"
+    | "removalVerifierHex"
+    | "rotated"
   >
 >;
 type RewrappedKeyFields = Assert<Equal<keyof RewrappedKey, "wrappedKey" | "removalVerifierHex">>;
+type RotatedWrappedKeyFields = Assert<
+  Equal<keyof RotatedWrappedKey, "wrappedKey" | "removalVerifierHex" | "replacedRemovalSecretHex">
+>;
 type WrappedKeyRecordFields = Assert<
   Equal<
     keyof WrappedKeyRecord,
@@ -184,6 +207,7 @@ export type ContractSurface =
   | ManagerConfigFields
   | CreateInputFields
   | RecoverInputFields
+  | RotateInputFields
   | RewrapInputFields
   | WrapWithPRFInputFields
   | UnwrapWithPRFInputFields
@@ -192,6 +216,7 @@ export type ContractSurface =
   | CreatedWrappedKeyFields
   | EvaluatedCredentialFields
   | RecoveredKeyFields
+  | RotatedWrappedKeyFields
   | WrappedKeyRecordFields
   | WrappedKeyRecordProfileFields
   | StorageMethods;
