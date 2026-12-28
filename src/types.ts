@@ -155,3 +155,30 @@ export interface WrappedKeyRecord {
   kekIvHex: string;
   wrappedKeyHex: string;
 }
+
+export interface PinLockRecoveryBundle {
+  ivHex: string;
+  wrappedPrivateKeyHex: string;
+}
+
+export interface PinLockBundle {
+  version: 1;
+  kdfIterations: number;
+  saltHex: string;
+  publicKeyHex: string;
+  ivHex: string;
+  wrappedPrivateKeyHex: string;
+  recovery?: PinLockRecoveryBundle;
+}
+
+export interface CreatePinLockBundleOptions {
+  recoveryKey?: Uint8Array;
+  kdfIterations?: number;
+}
+
+export interface SealedPinLockPayload {
+  version: 1;
+  ephemeralPublicKeyHex: string;
+  ivHex: string;
+  ciphertextBase64Url: string;
+}

@@ -60,8 +60,11 @@ publishing {
 tasks.test {
     useJUnitPlatform()
     val fixtures = file("../Fixtures/interop.json")
+    val pinLockFixtures = file("../Fixtures/pin-lock-interop.json")
     inputs.file(fixtures)
+    inputs.file(pinLockFixtures)
     systemProperty("passkeykit.interopFixtures", fixtures.absolutePath)
+    systemProperty("passkeykit.pinLockFixtures", pinLockFixtures.absolutePath)
 }
 
 // Two clean builds of the same commit produce byte-identical jars, so the jar

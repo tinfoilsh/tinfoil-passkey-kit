@@ -1,0 +1,32 @@
+{
+  "pin": "4289",
+  "wrongPin": "0000",
+  "recoveryKeyHex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+  "plaintext": "tinfoil-pin-lock-cross-platform-payload",
+  "bundle": {
+    "version": 1,
+    "kdfIterations": 100000,
+    "saltHex": "e4ba6b253a133b9c7634b3374e01e970",
+    "publicKeyHex": "04af23759fef5e05569e3f829b1168672ea18ec90cb75946b33161008fce4ffd552f985b874d796fd06ffb93a404fd9810935ee5454c0c46a0a37aaff56446a739",
+    "ivHex": "c203adb61495c9a47bc4a7c4",
+    "wrappedPrivateKeyHex": "15a6bcb45fb1a249f5dda9b98a119e1cca3a47ac028f203f09459386e4e88e0f8bd014133bf791a18d3909cd7c2cb879",
+    "recovery": {
+      "ivHex": "e4dab61611c489cd2cd01e9c",
+      "wrappedPrivateKeyHex": "8ad73c8eadd96f62bdc892f086af3439fbf3a76787dcc94bbf0ac4e66a603a17110d09ba73aebf81d809381e3ebd6977"
+    }
+  },
+  "canonicalBundle": "{\"version\":1,\"kdfIterations\":100000,\"saltHex\":\"e4ba6b253a133b9c7634b3374e01e970\",\"publicKeyHex\":\"04af23759fef5e05569e3f829b1168672ea18ec90cb75946b33161008fce4ffd552f985b874d796fd06ffb93a404fd9810935ee5454c0c46a0a37aaff56446a739\",\"ivHex\":\"c203adb61495c9a47bc4a7c4\",\"wrappedPrivateKeyHex\":\"15a6bcb45fb1a249f5dda9b98a119e1cca3a47ac028f203f09459386e4e88e0f8bd014133bf791a18d3909cd7c2cb879\",\"recovery\":{\"ivHex\":\"e4dab61611c489cd2cd01e9c\",\"wrappedPrivateKeyHex\":\"8ad73c8eadd96f62bdc892f086af3439fbf3a76787dcc94bbf0ac4e66a603a17110d09ba73aebf81d809381e3ebd6977\"}}",
+  "sealed": {
+    "version": 1,
+    "ephemeralPublicKeyHex": "04a999ab485fadc21ed6ccf35068ae71c544c2941d12d894eb3da902ef23728ebb12146cf234a8a795e1150102018e030f6860b09e417954335c077bf4e22e0e8b",
+    "ivHex": "8e0e29d103028aaf8e167f14",
+    "ciphertextBase64Url": "8YuxCPJz72wMoGbm_kybIGWwfT0Tq_eHaviF9T-nZPAGvfP37JRG-TyhcB7TbCALcPqAXG0z5g"
+  },
+  "canonicalSealed": "{\"version\":1,\"ephemeralPublicKeyHex\":\"04a999ab485fadc21ed6ccf35068ae71c544c2941d12d894eb3da902ef23728ebb12146cf234a8a795e1150102018e030f6860b09e417954335c077bf4e22e0e8b\",\"ivHex\":\"8e0e29d103028aaf8e167f14\",\"ciphertextBase64Url\":\"8YuxCPJz72wMoGbm_kybIGWwfT0Tq_eHaviF9T-nZPAGvfP37JRG-TyhcB7TbCALcPqAXG0z5g\"}",
+  "emptySealed": {
+    "version": 1,
+    "ephemeralPublicKeyHex": "043f36878455cfd2358cb29d63a4b4e14eabc44fd3e6fa1b76b431ae83e24f7234b5c4bd8b5a1a52d2d5fa095aa05ab33efbff0f453cb0aab385f47c23ce6124d7",
+    "ivHex": "a6e9115eb64fb4a28e018aa9",
+    "ciphertextBase64Url": "vS6ob0BwsVJAILd3GB8y2g"
+  }
+}
