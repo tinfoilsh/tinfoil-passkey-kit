@@ -1,15 +1,30 @@
 import {
+  createPinLockBundle,
+  decodePinLockBundle,
+  decodeSealedPinLockPayload,
   decodeWrappedKeyRecord,
   deriveRemovalSecret,
+  encodePinLockBundle,
+  encodeSealedPinLockPayload,
   encodeWrappedKeyRecord,
+  openPinLockPayload,
+  openPinLockPayloadWithPin,
+  openPinLockPayloadWithRecoveryKey,
   removalSecretHex,
   removalVerifierHex,
+  sealForPinLock,
   unwrapKey,
+  unwrapPinLockPrivateKey,
+  unwrapPinLockPrivateKeyWithRecoveryKey,
+  validatePinLockBundle,
+  validateSealedPinLockPayload,
+  verifyPinLock,
   wrapKey,
 } from "../../src/index.js";
 import type {
   CachedPRFResult,
   CreateAndWrapKeyInput,
+  CreatePinLockBundleOptions,
   CreatedWrappedKey,
   EvaluateCredentialInput,
   EvaluatedCredential,
@@ -18,10 +33,13 @@ import type {
   PasskeyKeyManagerConfig,
   PasskeyKeyProfile,
   PasskeyKeyStorage,
+  PinLockBundle,
+  PinLockRecoveryBundle,
   RecoveredKey,
   RecoverKeyInput,
   RewrapKeyInput,
   RewrappedKey,
+  SealedPinLockPayload,
   UnwrapKeyWithPRFResultInput,
   WrapKeyWithPRFResultInput,
   WrappedKey,
@@ -177,6 +195,78 @@ type StorageMethods = Assert<
   >
 >;
 
+const createPinLockBundleSignature: (
+  pin: string,
+  options?: CreatePinLockBundleOptions,
+) => Promise<PinLockBundle> = createPinLockBundle;
+const verifyPinLockSignature: (
+  bundle: PinLockBundle,
+  pin: string,
+) => Promise<boolean> = verifyPinLock;
+const unwrapPinLockPrivateKeySignature: (
+  bundle: PinLockBundle,
+  pin: string,
+) => Promise<Uint8Array> = unwrapPinLockPrivateKey;
+const unwrapPinLockPrivateKeyWithRecoveryKeySignature: (
+  bundle: PinLockBundle,
+  recoveryKey: Uint8Array,
+) => Promise<Uint8Array> = unwrapPinLockPrivateKeyWithRecoveryKey;
+const sealForPinLockSignature: (
+  publicKeyHex: string,
+  plaintext: Uint8Array,
+) => Promise<SealedPinLockPayload> = sealForPinLock;
+const openPinLockPayloadSignature: (
+  privateKey: Uint8Array,
+  publicKeyHex: string,
+  sealed: SealedPinLockPayload,
+) => Promise<Uint8Array> = openPinLockPayload;
+const openPinLockPayloadWithPinSignature: (
+  bundle: PinLockBundle,
+  sealed: SealedPinLockPayload,
+  pin: string,
+) => Promise<Uint8Array> = openPinLockPayloadWithPin;
+const openPinLockPayloadWithRecoveryKeySignature: (
+  bundle: PinLockBundle,
+  sealed: SealedPinLockPayload,
+  recoveryKey: Uint8Array,
+) => Promise<Uint8Array> = openPinLockPayloadWithRecoveryKey;
+const encodePinLockBundleSignature: (bundle: PinLockBundle) => string =
+  encodePinLockBundle;
+const decodePinLockBundleSignature: (record: string) => PinLockBundle =
+  decodePinLockBundle;
+const encodeSealedPinLockPayloadSignature: (
+  payload: SealedPinLockPayload,
+) => string = encodeSealedPinLockPayload;
+const decodeSealedPinLockPayloadSignature: (
+  record: string,
+) => SealedPinLockPayload = decodeSealedPinLockPayload;
+const validatePinLockBundleSignature: (bundle: PinLockBundle) => void =
+  validatePinLockBundle;
+const validateSealedPinLockPayloadSignature: (
+  payload: SealedPinLockPayload,
+) => void = validateSealedPinLockPayload;
+type PinLockBundleFields = Assert<
+  Equal<
+    keyof PinLockBundle,
+    | "version"
+    | "kdfIterations"
+    | "saltHex"
+    | "publicKeyHex"
+    | "ivHex"
+    | "wrappedPrivateKeyHex"
+    | "recovery"
+  >
+>;
+type PinLockRecoveryBundleFields = Assert<
+  Equal<keyof PinLockRecoveryBundle, "ivHex" | "wrappedPrivateKeyHex">
+>;
+type SealedPinLockPayloadFields = Assert<
+  Equal<
+    keyof SealedPinLockPayload,
+    "version" | "ephemeralPublicKeyHex" | "ivHex" | "ciphertextBase64Url"
+  >
+>;
+
 export type ContractSurface =
   | ProfileFields
   | WrappedKeyFields
@@ -192,8 +282,12 @@ export type ContractSurface =
   | CreatedWrappedKeyFields
   | EvaluatedCredentialFields
   | RecoveredKeyFields
+  | RewrappedKeyFields
   | WrappedKeyRecordFields
   | WrappedKeyRecordProfileFields
+  | PinLockBundleFields
+  | PinLockRecoveryBundleFields
+  | SealedPinLockPayloadFields
   | StorageMethods;
 
 export const contractCodec = {
@@ -204,4 +298,18 @@ export const contractCodec = {
   deriveRemovalSecretSignature,
   removalVerifierHexSignature,
   removalSecretHexSignature,
+  createPinLockBundleSignature,
+  verifyPinLockSignature,
+  unwrapPinLockPrivateKeySignature,
+  unwrapPinLockPrivateKeyWithRecoveryKeySignature,
+  sealForPinLockSignature,
+  openPinLockPayloadSignature,
+  openPinLockPayloadWithPinSignature,
+  openPinLockPayloadWithRecoveryKeySignature,
+  encodePinLockBundleSignature,
+  decodePinLockBundleSignature,
+  encodeSealedPinLockPayloadSignature,
+  decodeSealedPinLockPayloadSignature,
+  validatePinLockBundleSignature,
+  validateSealedPinLockPayloadSignature,
 };
