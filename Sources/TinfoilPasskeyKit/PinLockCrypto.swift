@@ -423,8 +423,6 @@ enum PinLockCrypto {
     }
 
     static func verifyPin(bundle: PinLockBundle, pin: String) throws -> Bool {
-        try validateBundle(bundle)
-        _ = try validatePin(pin)
         do {
             var privateKey = try unwrapPrivateKey(bundle: bundle, pin: pin)
             privateKey.resetBytes(in: privateKey.indices)

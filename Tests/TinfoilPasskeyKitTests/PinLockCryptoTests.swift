@@ -157,5 +157,21 @@ final class PinLockCryptoTests: XCTestCase {
                 return
             }
         }
+
+        let flippedFirst = sealed.ciphertextBase64Url.first == "A" ? "B" : "A"
+        let tamperedSealed = SealedPinLockPayload(
+            version: sealed.version,
+            ephemeralPublicKeyHex: sealed.ephemeralPublicKeyHex,
+            ivHex: sealed.ivHex,
+            ciphertextBase64Url: flippedFirst + String(sealed.ciphertextBase64Url.dropFirst())
+        )
+        XCTAssertThrowsError(
+            try openPinLockPayload(bundle: bundle, sealed: tamperedSealed, pin: "7391")
+        ) { error in
+            guard case PasskeyKeyError.operationFailed = error else {
+                XCTFail("Expected operationFailed, got \(error)")
+                return
+            }
+        }
     }
 }

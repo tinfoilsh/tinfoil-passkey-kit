@@ -431,15 +431,15 @@ export async function createPinLockBundle(
   options: CreatePinLockBundleOptions = {},
 ): Promise<PinLockBundle> {
   const operation = "createPinLockBundle";
-  const pinBytes = validatePin(pin, operation);
   const kdfIterations =
     options.kdfIterations === undefined
       ? PIN_LOCK_DEFAULT_KDF_ITERATIONS
       : validateKdfIterations(options.kdfIterations, operation);
-  const recoveryKey =
+  const recoveryKeyCopy =
     options.recoveryKey === undefined
       ? undefined
-      : validateRecoveryKey(options.recoveryKey, operation);
+      : validateRecoveryKey(options.recoveryKey, operation).slice();
+  const pinBytes = validatePin(pin, operation);
 
   let privateKeyBytes: Uint8Array | undefined;
   try {
@@ -483,9 +483,12 @@ export async function createPinLockBundle(
       wrappedPrivateKeyHex: bytesToHex(wrapped),
     };
 
-    if (recoveryKey) {
+    if (recoveryKeyCopy) {
       const recoveryIv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
-      const recoveryWrappingKey = await deriveRecoveryWrappingKey(recoveryKey, operation);
+      const recoveryWrappingKey = await deriveRecoveryWrappingKey(
+        recoveryKeyCopy,
+        operation,
+      );
       const recoveryAad = concatBytes(PIN_RECOVERY_AAD_PREFIX, publicKeyBytes);
       const recoveryWrapped = new Uint8Array(
         await crypto.subtle.encrypt(
@@ -510,6 +513,7 @@ export async function createPinLockBundle(
     throw operationFailed("failed to create PIN lock bundle", cause, operation);
   } finally {
     pinBytes.fill(0);
+    recoveryKeyCopy?.fill(0);
     privateKeyBytes?.fill(0);
   }
 }
@@ -531,6 +535,7 @@ export async function unwrapPinLockPrivateKey(
   const iv = hexToBytes(bundle.ivHex);
   const wrapped = hexToBytes(bundle.wrappedPrivateKeyHex);
 
+  let privateKeyBytes: Uint8Array | undefined;
   try {
     const wrappingKey = await derivePinWrappingKey(
       pinBytes,
@@ -544,11 +549,12 @@ export async function unwrapPinLockPrivateKey(
       wrappingKey,
       wrapped as BufferSource,
     );
-    const privateKeyBytes = new Uint8Array(plaintext);
+    privateKeyBytes = new Uint8Array(plaintext);
     validatePrivateKey(privateKeyBytes, operation);
     await importP256PrivateKey(privateKeyBytes, publicKeyBytes, operation);
     return privateKeyBytes;
   } catch (cause) {
+    privateKeyBytes?.fill(0);
     if (cause instanceof PasskeyKeyError) throw cause;
     throw operationFailed("failed to unwrap PIN lock private key", cause, operation);
   } finally {
@@ -567,8 +573,9 @@ export async function unwrapPinLockPrivateKeyWithRecoveryKey(
 ): Promise<Uint8Array> {
   const operation = "unwrapPinLockPrivateKeyWithRecoveryKey";
   validatePinLockBundle(bundle, operation);
-  validateRecoveryKey(recoveryKey, operation);
+  const recoveryKeyCopy = validateRecoveryKey(recoveryKey, operation).slice();
   if (!bundle.recovery) {
+    recoveryKeyCopy.fill(0);
     throw invalidInput("pin lock bundle has no recovery wrapper", operation);
   }
 
@@ -576,8 +583,9 @@ export async function unwrapPinLockPrivateKeyWithRecoveryKey(
   const iv = hexToBytes(bundle.recovery.ivHex);
   const wrapped = hexToBytes(bundle.recovery.wrappedPrivateKeyHex);
 
+  let privateKeyBytes: Uint8Array | undefined;
   try {
-    const wrappingKey = await deriveRecoveryWrappingKey(recoveryKey, operation);
+    const wrappingKey = await deriveRecoveryWrappingKey(recoveryKeyCopy, operation);
     const recoveryAad = concatBytes(PIN_RECOVERY_AAD_PREFIX, publicKeyBytes);
     const plaintext = await crypto.subtle.decrypt(
       {
@@ -588,13 +596,16 @@ export async function unwrapPinLockPrivateKeyWithRecoveryKey(
       wrappingKey,
       wrapped as BufferSource,
     );
-    const privateKeyBytes = new Uint8Array(plaintext);
+    privateKeyBytes = new Uint8Array(plaintext);
     validatePrivateKey(privateKeyBytes, operation);
     await importP256PrivateKey(privateKeyBytes, publicKeyBytes, operation);
     return privateKeyBytes;
   } catch (cause) {
+    privateKeyBytes?.fill(0);
     if (cause instanceof PasskeyKeyError) throw cause;
     throw operationFailed("failed to recover PIN lock private key", cause, operation);
+  } finally {
+    recoveryKeyCopy.fill(0);
   }
 }
 
@@ -606,9 +617,6 @@ export async function verifyPinLock(
   bundle: PinLockBundle,
   pin: string,
 ): Promise<boolean> {
-  const operation = "verifyPinLock";
-  validatePinLockBundle(bundle, operation);
-  validatePin(pin, operation);
   try {
     const privateKey = await unwrapPinLockPrivateKey(bundle, pin);
     privateKey.fill(0);

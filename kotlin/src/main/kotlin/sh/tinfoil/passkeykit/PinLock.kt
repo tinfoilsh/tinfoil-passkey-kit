@@ -129,12 +129,14 @@ public fun createPinLockBundle(
     recoveryKey: KeyMaterial? = null,
     kdfIterations: Int = PIN_LOCK_DEFAULT_KDF_ITERATIONS,
 ): PinLockBundle {
-    val pinBytes = validatePin(pin)
     validateKdfIterations(kdfIterations)
-    val keyPair = generateP256KeyPair()
-    val privateKeyBytes = extractScalarBytes(keyPair.private)
-    val publicKeyBytes = extractUncompressedPublicKeyBytes(keyPair.public)
+    val pinBytes = validatePin(pin)
+    var privateKeyBytes: ByteArray? = null
     return try {
+        val keyPair = generateP256KeyPair()
+        val scalarBytes = extractScalarBytes(keyPair.private)
+        privateKeyBytes = scalarBytes
+        val publicKeyBytes = extractUncompressedPublicKeyBytes(keyPair.public)
         val salt = randomBytes(PIN_SALT_BYTES)
         val iv = randomBytes(PIN_IV_BYTES)
         val pinKey = derivePinWrappingKey(pinBytes, salt, kdfIterations)
@@ -142,7 +144,7 @@ public fun createPinLockBundle(
             aesGcmEncrypt(
                 key = pinKey,
                 iv = iv,
-                plaintext = privateKeyBytes,
+                plaintext = scalarBytes,
                 aad = PIN_WRAP_AAD_PREFIX + publicKeyBytes,
                 message = "failed to wrap PIN lock private key",
             )
@@ -154,7 +156,7 @@ public fun createPinLockBundle(
                     aesGcmEncrypt(
                         key = recoveryKeySpec,
                         iv = recoveryIv,
-                        plaintext = privateKeyBytes,
+                        plaintext = scalarBytes,
                         aad = PIN_RECOVERY_AAD_PREFIX + publicKeyBytes,
                         message = "failed to wrap PIN lock recovery key",
                     )
@@ -174,7 +176,7 @@ public fun createPinLockBundle(
         )
     } finally {
         pinBytes.fill(0)
-        privateKeyBytes.fill(0)
+        privateKeyBytes?.fill(0)
     }
 }
 
@@ -672,6 +674,15 @@ private fun requirePinLockInt(
         throw invalidInput("$field must be an integer")
     }
     val primitive: JsonPrimitive = element.asJsonPrimitive
-    val raw = primitive.asString
-    return raw.toIntOrNull() ?: throw invalidInput("$field must be an integer")
+    val value = primitive.asString.toDoubleOrNull()
+    if (
+        value == null ||
+        !value.isFinite() ||
+        value != value.toLong().toDouble() ||
+        value < Int.MIN_VALUE ||
+        value > Int.MAX_VALUE
+    ) {
+        throw invalidInput("$field must be an integer")
+    }
+    return value.toInt()
 }
